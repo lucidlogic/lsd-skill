@@ -1,0 +1,18 @@
+model: gpt-5.5-2026-04-23
+effort: high
+max_tokens: 64000
+weights: {U: 0.4, F: 0.3, G: 0.3}
+strictness_schedule: [2, 3, 3, 4]
+rounds: 4
+mutation_slots: 6
+candidates_per_slot: 2
+survivors: 6
+niche_cap: 2
+lineage_cap: 3
+wildcard_slots: 1
+fresh_operator_share: 0.4
+finalists: 3
+concurrency: 6
+# USD per million tokens, gpt-5.5 standard tier (<272K input), verified 2026-12-10 on
+# developers.openai.com/api/docs/pricing: gpt-5.5 has no cache-write surcharge, so cache writes bill at the input rate.
+pricing: {input: 5.00, output: 30.00, cache_read: 0.50, cache_write: 5.00}
