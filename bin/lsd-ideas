@@ -5,5 +5,15 @@ if ! command -v uv >/dev/null 2>&1; then
   exit 2
 fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
-export UV_PROJECT_ENVIRONMENT="${LSD_HOME:-$HOME/.lsd}/venv"
+lsd_home="${LSD_HOME:-$HOME/.lsd}"
+case "$lsd_home" in
+  \~) lsd_home="$HOME" ;;
+  \~/*) lsd_home="$HOME/${lsd_home#\~/}" ;;
+esac
+case "$lsd_home" in
+  /*) ;;
+  *) lsd_home="$PWD/$lsd_home" ;;
+esac
+export LSD_HOME="$lsd_home"
+export UV_PROJECT_ENVIRONMENT="$LSD_HOME/venv"
 exec uv run --quiet --frozen --project "$root" lsd-ideas "$@"

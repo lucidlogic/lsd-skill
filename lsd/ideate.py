@@ -7,6 +7,8 @@ import time
 from pathlib import Path
 from typing import Callable
 
+import openai
+
 from lsd.brief import load_brief
 from lsd.config import Config
 from lsd.llm import LLM, CallFailed
@@ -43,6 +45,12 @@ async def ideate(path: Path, root: Path, cfg: Config, make_llm: Callable[[Path],
     except CallFailed as e:
         print(f"{brief.id}: stopped early ({e}); spent ${llm.spent:.2f}; logs in {out_dir}")
         return None
+    except (openai.AuthenticationError, openai.PermissionDeniedError) as e:
+        # OpenAI's message quotes the key's prefix and tail, so print our own line; nothing was spent
+        why = "refused the key (401): check OPENAI_API_KEY" if isinstance(e, openai.AuthenticationError) \
+            else f"refused the call (403): this key has no access to {cfg.model}"
+        print(f"{brief.id}: OpenAI {why}; spent ${llm.spent:.2f}; logs in {out_dir}")
+        raise SystemExit(2) from None
     except BaseException as e:  # an API error or Ctrl-C: say what was spent and where before re-raising
         stopped = isinstance(e, (KeyboardInterrupt, asyncio.CancelledError))  # Ctrl-C arrives as either
         reason = "interrupted" if stopped else f"failed ({type(e).__name__}: {e})"

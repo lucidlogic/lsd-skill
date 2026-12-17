@@ -37,8 +37,8 @@ they have said yes to spending about $3 and 10 minutes; a yes given earlier in t
 ```yaml
 id: <name>               # required; must equal the folder name; ^[a-z0-9][a-z0-9-]{0,47}$
 team: ""                 # who is deciding
-work_type: ""            # kind of work, e.g. "agency growth"
-decision_date: 2027-01-31  # ISO date
+work_type: ""            # kind of work
+decision_date: YYYY-MM-DD  # ISO date
 intent: ""               # the decision, in one or two sentences
 must_achieve: []         # 1 to 3 outcomes, in their words
 hard_exclusions: []      # ruled out
@@ -61,9 +61,10 @@ limit. Wait for the completion notification.
 | 0 | Done | Present (step 4) |
 | 1 | Ended without ideas: an unusable reply, an API error, or no candidate passed the finalist gate | Report the reason, spend and folder it printed; a rerun costs another ~$3, so ask first |
 | 2, brief | The brief is missing, unreadable, not valid YAML, or has an invalid field; nothing spent | Fix what it names and rerun |
-| 2, `OPENAI_API_KEY` | `OPENAI_API_KEY is not set: export it before starting Claude Code`; nothing spent | Tell them to set `OPENAI_API_KEY` in the shell they start Claude Code from (or their shell profile) and restart Claude Code; never ask for the key in the conversation or print it |
+| 2, `OPENAI_API_KEY` | `OPENAI_API_KEY is not set: export it before starting Claude Code`, or `OpenAI refused the key` or `refused the call`; nothing spent | Tell them to set `OPENAI_API_KEY` in the shell they start Claude Code from (or their shell profile) and restart Claude Code; never ask for the key in the conversation or print it |
+| 2, `LSD_HOME` | Permission denied writing `~/.lsd` (from uv or `lsd-ideas`); nothing spent | Tell them to set `LSD_HOME` to a folder they can write to, exported before starting Claude Code, and restart it |
 | 2, uv | uv is not installed (stderr gives `https://docs.astral.sh/uv/getting-started/installation/`); nothing spent | Point them at that link, then rerun |
-| 130 | Interrupted by Ctrl-C | Report the spend and folder it printed |
+| 130 | Interrupted by Ctrl-C or stopped | Report the spend and folder it printed |
 
 ## 4. Present
 

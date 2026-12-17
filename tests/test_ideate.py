@@ -1,6 +1,13 @@
 import asyncio
+import os
 import shutil
+import signal
+import subprocess
+import sys
+from pathlib import Path
 
+import httpx2 as httpx
+import openai
 import pytest
 import yaml
 from pydantic import ValidationError
@@ -10,6 +17,12 @@ from lsd.brief import Brief
 from lsd.cli import main
 from lsd.ideate import ideate
 from tests.fakes import BRIEF, BRIEF_PATH, fake_factory, fake_llm
+
+ROOT = Path(__file__).resolve().parent.parent
+
+
+def _resp(status):
+    return httpx.Response(status, request=httpx.Request("POST", "https://api.openai.com/v1/responses"))
 
 
 def stopping_factory(cfg):
@@ -230,3 +243,45 @@ def test_ideate_command_names_the_bad_field(tmp_path, monkeypatch, capsys):
         main(["ideate", str(path)])
     err = capsys.readouterr().err
     assert e.value.code == 2 and "decision_date" in err and "lowercase" not in err
+
+
+@pytest.mark.parametrize("error, line", [
+    (openai.AuthenticationError("Incorrect API key provided: sk-abc****wxyz", response=_resp(401), body=None),
+     "OpenAI refused the key (401): check OPENAI_API_KEY"),
+    (openai.PermissionDeniedError("Project sk-abc****wxyz lacks model access", response=_resp(403), body=None),
+     "OpenAI refused the call (403): this key has no access to "),
+])
+def test_a_rejected_key_prints_one_line_without_the_servers_message(cfg, tmp_path, capsys, error, line):
+    with pytest.raises(SystemExit) as e:
+        asyncio.run(ideate(put_brief(tmp_path), tmp_path, cfg, raising_factory(cfg, "baseline", error)))
+    assert e.value.code == 2
+    out = capsys.readouterr().out
+    assert f"garden-club: {line}" in out and "spent $0.00; logs in" in out
+    assert "sk-" not in out and "wxyz" not in out
+
+
+def test_sigterm_takes_the_interrupted_path(tmp_path):
+    """A stopped background task sends SIGTERM; the run must still print its spend and folder, and exit 130-style."""
+    script = (
+        "import asyncio, sys\n"
+        "from lsd import cli\n"
+        "from tests.fakes import fake_llm\n"
+        "def factory(cfg, semaphore):\n"
+        "    def make(log_path):\n"
+        "        llm = fake_llm(cfg, log_path)\n"
+        "        async def block(*a, **k):\n"
+        "            print('ready', flush=True)\n"
+        "            await asyncio.sleep(60)\n"
+        "        llm.call = block\n"
+        "        return llm\n"
+        "    return make\n"
+        "cli.api_llms = factory\n"
+        f"cli.main(['ideate', {str(BRIEF_PATH)!r}])\n"
+    )
+    env = {**os.environ, "LSD_HOME": str(tmp_path / "home"), "OPENAI_API_KEY": "test"}
+    p = subprocess.Popen([sys.executable, "-c", script], env=env, cwd=ROOT, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+    assert p.stdout.readline().strip() == "ready"
+    p.send_signal(signal.SIGTERM)
+    out, err = p.communicate(timeout=30)
+    assert "garden-club: interrupted; spent $0.00; logs in " in out
+    assert "KeyboardInterrupt" in err and p.returncode != 0

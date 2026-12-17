@@ -3,6 +3,7 @@
 import argparse
 import asyncio
 import os
+import signal
 import sys
 from importlib.metadata import version
 from pathlib import Path
@@ -63,4 +64,5 @@ def _ideate(path: Path, root: Path, cfg: Config) -> int:
 
 def main(argv: list[str] | None = None) -> int:
     args = _parser().parse_args(argv)
+    signal.signal(signal.SIGTERM, signal.default_int_handler)  # a stopped background task takes the Ctrl-C path
     return _ideate(args.brief, home(), load_config())

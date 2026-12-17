@@ -42,3 +42,29 @@ def test_without_any_key_exits_2(tmp_path):
     r = run(tmp_path, ["ideate", str(BRIEF)])
     assert r.returncode == 2
     assert "OPENAI_API_KEY" in r.stderr
+
+
+def fake_uv(tmp_path):
+    """A `uv` that prints what the wrapper hands it, so no venv is built."""
+    bin_dir = tmp_path / "fakebin"
+    bin_dir.mkdir()
+    uv = bin_dir / "uv"
+    uv.write_text('#!/bin/sh\necho "$UV_PROJECT_ENVIRONMENT|$LSD_HOME"\n')
+    uv.chmod(0o755)
+    return bin_dir
+
+
+def run_with_home(tmp_path, lsd_home, cwd):
+    env = {"PATH": f"{fake_uv(tmp_path)}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "LSD_HOME": lsd_home}
+    r = subprocess.run([str(WRAPPER)], env=env, cwd=cwd, capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    return r.stdout.strip()
+
+
+def test_literal_tilde_lsd_home_means_the_home_folder(tmp_path):
+    home = tmp_path / "home"
+    assert run_with_home(tmp_path, "~/x", tmp_path) == f"{home}/x/venv|{home}/x"
+
+
+def test_relative_lsd_home_is_made_absolute(tmp_path):
+    assert run_with_home(tmp_path, "rel dir", tmp_path) == f"{tmp_path}/rel dir/venv|{tmp_path}/rel dir"

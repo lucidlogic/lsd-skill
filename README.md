@@ -34,7 +34,7 @@ Briefs and runs live under `~/.lsd/ideas/<name>/` (set `LSD_HOME` to use another
 
 ## Privacy
 
-Your brief and the loop's prompts go to OpenAI, and nowhere else. There is no telemetry. Every request is sent with `store=False`. OpenAI's [data controls page](https://developers.openai.com/api/docs/guides/your-data) says "The `store` parameter controls whether the API saves a chat completion for later retrieval, distillation, or evals" and "It doesn't change abuse monitoring retention." It also says abuse monitoring logs are "retained for up to 30 days". Read that page for the full terms.
+The plugin sends your brief and the loop's prompts only to OpenAI. There is no telemetry. Every request is sent with `store=False`. OpenAI's [data controls page](https://developers.openai.com/api/docs/guides/your-data) says "Except as noted below, the Responses API has a 30 day Application State retention period by default, or when the `store` parameter is set to `true`." It also says abuse monitoring logs are "retained for up to 30 days". Read that page for the full terms.
 
 ## Source
 
