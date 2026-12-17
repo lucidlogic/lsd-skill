@@ -5,7 +5,9 @@ import pytest
 import yaml
 from pydantic import ValidationError
 
+from lsd import cli
 from lsd.brief import Brief
+from lsd.cli import main
 from lsd.ideate import ideate
 from tests.fakes import BRIEF, BRIEF_PATH, fake_factory, fake_llm
 
@@ -117,3 +119,114 @@ def test_ideate_prints_the_spend_and_folder_before_reraising(cfg, tmp_path, caps
         asyncio.run(ideate(put_brief(tmp_path), tmp_path, cfg, raising_factory(cfg, role, error)))
     out = capsys.readouterr().out
     assert f"garden-club: {reason}; spent ${spent}; logs in {tmp_path / 'ideas' / 'garden-club' / '1'}" in out
+
+
+def cli_env(tmp_path, monkeypatch, factory=None):
+    """chdir to an empty folder, send runs to tmp_path/home, and swap the API for fakes."""
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LSD_HOME", str(tmp_path / "home"))
+    monkeypatch.setenv("OPENAI_API_KEY", "test")
+    monkeypatch.setattr(cli, "api_llms", lambda cfg, semaphore: factory(cfg) if factory else fake_factory(cfg))
+
+
+def test_runs_from_a_folder_without_templates(tmp_path, monkeypatch):
+    cli_env(tmp_path, monkeypatch)
+    assert main(["ideate", str(BRIEF_PATH)]) == 0
+    assert (tmp_path / "home" / "ideas" / "garden-club" / "1" / "final.md").is_file()
+
+
+def test_creates_a_missing_home(tmp_path, monkeypatch):
+    cli_env(tmp_path, monkeypatch)
+    monkeypatch.setenv("LSD_HOME", str(tmp_path / "new" / "deeper"))
+    assert main(["ideate", str(BRIEF_PATH)]) == 0
+    assert (tmp_path / "new" / "deeper").is_dir()
+
+
+def test_refuses_an_unwritable_home(tmp_path, monkeypatch, capsys):
+    calls = []
+    cli_env(tmp_path, monkeypatch)
+    monkeypatch.setattr(cli, "api_llms", lambda cfg, semaphore: calls.append(1))  # building a client is a call
+    ro = tmp_path / "ro"
+    ro.mkdir(mode=0o500)
+    monkeypatch.setenv("LSD_HOME", str(ro))
+    try:
+        with pytest.raises(SystemExit) as e:
+            main(["ideate", str(BRIEF_PATH)])
+    finally:
+        ro.chmod(0o700)
+    assert e.value.code == 2 and str(ro) in capsys.readouterr().err and calls == []
+
+
+def test_version(capsys):
+    with pytest.raises(SystemExit) as e:
+        main(["--version"])
+    assert e.value.code == 0 and capsys.readouterr().out.strip() == "lsd-ideas 0.1.0"
+
+
+def test_ideate_command_exits_1_when_c_stops_early(tmp_path, monkeypatch):
+    cli_env(tmp_path, monkeypatch, lambda cfg: stopping_factory(cfg))
+    assert main(["ideate", str(BRIEF_PATH)]) == 1
+
+
+def test_ideate_command_exits_1_when_no_candidate_passes_the_gate(tmp_path, monkeypatch, capsys):
+    gate = [False] * len(BRIEF.must_achieve)
+    cli_env(tmp_path, monkeypatch, lambda cfg: rejudged(cfg, must_achieve=gate))
+    assert main(["ideate", str(BRIEF_PATH)]) == 1
+    out = capsys.readouterr().out
+    assert "garden-club: no candidate passed the finalist gate; spent $" in out
+    assert f"logs in {tmp_path / 'home' / 'ideas' / 'garden-club' / '1'}" in out
+
+
+@pytest.mark.parametrize("text, why", [
+    ("id: garden-club\nintent: who decides: me\n", "mapping values are not allowed"),  # bad YAML
+    ("", "empty"),
+    (None, "No such file"),
+])
+def test_ideate_command_refuses_a_brief_it_cannot_read(tmp_path, monkeypatch, capsys, text, why):
+    cli_env(tmp_path, monkeypatch)
+    path = tmp_path / "brief.yaml"
+    if text is not None:
+        path.write_text(text)
+    with pytest.raises(SystemExit) as e:
+        main(["ideate", str(path)])
+    err = capsys.readouterr().err
+    assert e.value.code == 2 and why in err and str(path) in err
+    assert not (tmp_path / "home" / "ideas" / "garden-club").exists()
+
+
+def test_ideate_command_refuses_without_an_api_key(tmp_path, monkeypatch, capsys):
+    cli_env(tmp_path, monkeypatch)
+    monkeypatch.delenv("OPENAI_API_KEY")
+    with pytest.raises(SystemExit) as e:
+        main(["ideate", str(BRIEF_PATH)])
+    assert e.value.code == 2
+    assert capsys.readouterr().err.strip() == "OPENAI_API_KEY is not set: export it before starting Claude Code"
+    assert not (tmp_path / "home").exists()
+
+
+def edited_brief(tmp_path, **changes):
+    data = yaml.safe_load(BRIEF_PATH.read_text()) | changes
+    path = tmp_path / "brief.yaml"
+    path.write_text(yaml.safe_dump(data))
+    return path
+
+
+def test_refuses_an_uppercase_id(tmp_path, monkeypatch, capsys):
+    cli_env(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        main(["ideate", str(edited_brief(tmp_path, id="Garden-Club"))])
+    err = capsys.readouterr().err
+    assert e.value.code == 2 and "lowercase" in err and "brief.yaml" in err
+
+
+def test_ideate_command_names_the_bad_field(tmp_path, monkeypatch, capsys):
+    """A valid id with a missing field is refused for that field, not for the id."""
+    cli_env(tmp_path, monkeypatch)
+    path = edited_brief(tmp_path)
+    data = yaml.safe_load(path.read_text())
+    del data["decision_date"]
+    path.write_text(yaml.safe_dump(data))
+    with pytest.raises(SystemExit) as e:
+        main(["ideate", str(path)])
+    err = capsys.readouterr().err
+    assert e.value.code == 2 and "decision_date" in err and "lowercase" not in err

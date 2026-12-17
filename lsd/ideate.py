@@ -1,6 +1,7 @@
 """Ideate: method C on a brief, for the /lsd skill. Each run goes to its own ideas/<id>/<n>/ folder."""
 
 import asyncio
+import os
 import shutil
 import time
 from pathlib import Path
@@ -11,6 +12,11 @@ from lsd.config import Config
 from lsd.llm import LLM, CallFailed
 from lsd.method_c import run_c
 from lsd.outcome import Outcome
+
+
+def home() -> Path:
+    """Where runs live: $LSD_HOME, else ~/.lsd."""
+    return Path(os.environ.get("LSD_HOME", "~/.lsd")).expanduser()
 
 
 def _next_dir(root: Path, idea_id: str) -> Path:
