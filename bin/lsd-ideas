@@ -1,0 +1,9 @@
+#!/bin/sh
+# Runs the lsd-ideas CLI from the plugin checkout, with its venv under $LSD_HOME.
+if ! command -v uv >/dev/null 2>&1; then
+  echo "uv is required: https://docs.astral.sh/uv/getting-started/installation/" >&2
+  exit 2
+fi
+root="$(cd "$(dirname "$0")/.." && pwd)"
+export UV_PROJECT_ENVIRONMENT="${LSD_HOME:-$HOME/.lsd}/venv"
+exec uv run --quiet --frozen --project "$root" lsd-ideas "$@"

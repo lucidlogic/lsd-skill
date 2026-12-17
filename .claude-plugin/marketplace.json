@@ -1,0 +1,11 @@
+{
+  "name": "lsd-skill",
+  "owner": { "name": "lucidlogic" },
+  "plugins": [
+    {
+      "name": "lsd",
+      "source": "./",
+      "description": "Better ideas for an open decision: a four-round mutate-and-judge loop on your own OpenAI key"
+    }
+  ]
+}
