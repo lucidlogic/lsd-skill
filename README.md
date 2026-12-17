@@ -26,7 +26,7 @@ Type `/lsd` (it shows as `/lsd:lsd` if another skill is named lsd) and describe 
 
 ## Cost and time
 
-About $1.70–3 and 7–11 minutes per run, measured over three runs on OpenAI `gpt-5.5-2026-04-23` at high reasoning effort. Each run prints its spend.
+About $1.70–3 and 7–12 minutes per run, measured over four runs on OpenAI `gpt-5.5-2026-04-23` at high reasoning effort; the last, through the installed plugin, cost $2.83 and took 12 minutes. Each run prints its spend.
 
 ## Where files go
 
