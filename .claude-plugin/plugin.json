@@ -2,5 +2,8 @@
   "name": "lsd",
   "version": "0.1.0",
   "description": "Better ideas for an open decision: a four-round mutate-and-judge loop on your own OpenAI key",
-  "license": "MIT"
+  "license": "MIT",
+  "author": {
+    "name": "lucidlogic"
+  }
 }
