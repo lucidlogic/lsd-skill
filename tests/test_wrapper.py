@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -81,8 +82,10 @@ def test_home(tmp_path, monkeypatch):
 
 def test_directory_layout_and_skill_commands():
     assert not (ROOT / "bin").exists()
+    assert (ROOT / "scripts" / "lsd-ideas").is_file()
+    png = (ROOT / ".claude-plugin" / "icon.png").read_bytes()
+    width, height = struct.unpack(">II", png[16:24])
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and width == height and 512 <= width <= 2048
     skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
-    cmds = re.findall(r"`(LSD_MODEL=[^`]*lsd-ideas[^`]*)`", skill)
-    assert len(cmds) >= 2
-    for c in cmds:
-        assert 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas"' in c, c
+    full = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas"'
+    assert skill.count("lsd-ideas") == skill.count(full) >= 2  # every mention runs it by full path
