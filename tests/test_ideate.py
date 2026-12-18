@@ -1,4 +1,7 @@
+from __future__ import annotations
+
 import asyncio
+import json
 import os
 import shutil
 import signal
@@ -9,13 +12,12 @@ from pathlib import Path
 import httpx2 as httpx
 import openai
 import pytest
-import yaml
-from pydantic import ValidationError
 
 from lsd import cli
 from lsd.brief import Brief
 from lsd.cli import main
 from lsd.ideate import ideate
+from lsd.shape import from_json
 from tests.fakes import BRIEF, BRIEF_PATH, fake_factory, fake_llm
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -66,19 +68,19 @@ def raising_factory(cfg, role, error):
 
 def put_brief(root):
     """The garden-club fixture, where the skill writes briefs."""
-    path = root / "ideas" / "garden-club" / "brief.yaml"
+    path = root / "ideas" / "garden-club" / "brief.json"
     path.parent.mkdir(parents=True)
     shutil.copy(BRIEF_PATH, path)
     return path
 
 
 def test_brief_takes_a_lowercase_name_up_to_48_characters():
-    data = yaml.safe_load(BRIEF_PATH.read_text())
+    data = json.loads(BRIEF_PATH.read_text(encoding="utf-8"))
     for good in ("garden-club-2", "a" * 48):
-        assert Brief(**data | {"id": good}).id == good
+        assert from_json(Brief, data | {"id": good}).id == good
     for bad in ("Garden-Club", "Has Space", "-leading", "", "a" * 49):
-        with pytest.raises(ValidationError):
-            Brief(**data | {"id": bad})
+        with pytest.raises(ValueError, match="id: must be a lowercase name"):
+            from_json(Brief, data | {"id": bad})
 
 
 def test_ideate_runs_c_into_ideas(cfg, tmp_path, capsys):
@@ -87,7 +89,7 @@ def test_ideate_runs_c_into_ideas(cfg, tmp_path, capsys):
     assert final == tmp_path / "ideas" / "garden-club" / "1" / "final.md"
     assert final.read_text().startswith("# Method C finalists: garden-club")
     assert (final.parent / "calls.jsonl").is_file()
-    assert (final.parent / "brief.yaml").read_text() == path.read_text()  # each run keeps the brief it ran on
+    assert (final.parent / "brief.json").read_bytes() == path.read_bytes()  # each run keeps the brief it ran on
     out = capsys.readouterr().out
     n = final.read_text().count("\n## ")
     assert n == 3 and f"garden-club: {n} ideas in" in out and "final.md" in out and "$" in out
@@ -191,15 +193,16 @@ def test_ideate_command_exits_1_when_no_candidate_passes_the_gate(tmp_path, monk
 
 
 @pytest.mark.parametrize("text, why", [
-    ("id: garden-club\nintent: who decides: me\n", "mapping values are not allowed"),  # bad YAML
+    ('{"id": ', "Expecting"),  # bad JSON
     ("", "empty"),
+    ("[]", "expected object"),
     (None, "No such file"),
 ])
 def test_ideate_command_refuses_a_brief_it_cannot_read(tmp_path, monkeypatch, capsys, text, why):
     cli_env(tmp_path, monkeypatch)
-    path = tmp_path / "brief.yaml"
+    path = tmp_path / "brief.json"
     if text is not None:
-        path.write_text(text)
+        path.write_text(text, encoding="utf-8")
     with pytest.raises(SystemExit) as e:
         main(["ideate", str(path)])
     err = capsys.readouterr().err
@@ -218,9 +221,9 @@ def test_ideate_command_refuses_without_an_api_key(tmp_path, monkeypatch, capsys
 
 
 def edited_brief(tmp_path, **changes):
-    data = yaml.safe_load(BRIEF_PATH.read_text()) | changes
-    path = tmp_path / "brief.yaml"
-    path.write_text(yaml.safe_dump(data))
+    data = json.loads(BRIEF_PATH.read_text(encoding="utf-8")) | changes
+    path = tmp_path / "brief.json"
+    path.write_text(json.dumps(data), encoding="utf-8")
     return path
 
 
@@ -229,16 +232,16 @@ def test_refuses_an_uppercase_id(tmp_path, monkeypatch, capsys):
     with pytest.raises(SystemExit) as e:
         main(["ideate", str(edited_brief(tmp_path, id="Garden-Club"))])
     err = capsys.readouterr().err
-    assert e.value.code == 2 and "lowercase" in err and "brief.yaml" in err
+    assert e.value.code == 2 and "lowercase" in err and "brief.json" in err
 
 
 def test_ideate_command_names_the_bad_field(tmp_path, monkeypatch, capsys):
     """A valid id with a missing field is refused for that field, not for the id."""
     cli_env(tmp_path, monkeypatch)
     path = edited_brief(tmp_path)
-    data = yaml.safe_load(path.read_text())
+    data = json.loads(path.read_text(encoding="utf-8"))
     del data["decision_date"]
-    path.write_text(yaml.safe_dump(data))
+    path.write_text(json.dumps(data), encoding="utf-8")
     with pytest.raises(SystemExit) as e:
         main(["ideate", str(path)])
     err = capsys.readouterr().err

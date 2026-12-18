@@ -1,36 +1,51 @@
 """Team brief: loading, validation and prompt variables."""
+from __future__ import annotations
 
+import json
+import re
+from dataclasses import dataclass, field
 from datetime import date
 from pathlib import Path
 
-import yaml
-from pydantic import BaseModel, ConfigDict, Field
+from lsd.shape import from_json
 
 NONE = "none supplied"
 
 
-class Tried(BaseModel):
+@dataclass
+class Tried:
     idea: str
     reason: str
 
 
-class Brief(BaseModel):
-    model_config = ConfigDict(extra="forbid")  # a mistyped key must fail, not drop the owner's constraint
-
-    id: str = Field(pattern=r"^[a-z0-9][a-z0-9-]{0,47}$")  # lowercase: it names the run's folder
+@dataclass
+class Brief:  # from_json refuses unknown keys: a mistyped key must fail, not drop the owner's constraint
+    id: str  # lowercase: it names the run's folder
     team: str
     work_type: str
-    decision_date: date
+    decision_date: str
     intent: str
-    must_achieve: list[str] = Field(min_length=1, max_length=3)
-    hard_exclusions: list[str] = []
-    soft_avoidances: list[str] = []
-    seeds: list[str] = []
+    must_achieve: list[str]
+    hard_exclusions: list[str] = field(default_factory=list)
+    soft_avoidances: list[str] = field(default_factory=list)
+    seeds: list[str] = field(default_factory=list)
     context: str = ""
     front_runner: str = ""
     reference_unique: str = ""
     reference_generic: str = ""
-    tried: list[Tried] = []
+    tried: list[Tried] = field(default_factory=list)
+
+    def __post_init__(self) -> None:
+        if not re.fullmatch(r"[a-z0-9][a-z0-9-]{0,47}", self.id):
+            raise ValueError("id: must be a lowercase name such as garden-club (a-z, 0-9 and -, up to 48 characters)")
+        if not 1 <= len(self.must_achieve) <= 3:
+            raise ValueError("must_achieve: give 1 to 3 outcomes")
+        try:
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", self.decision_date):
+                raise ValueError
+            date.fromisoformat(self.decision_date)
+        except ValueError:
+            raise ValueError("decision_date: must be an ISO date such as 2027-03-01") from None
 
     def prompt_vars(self) -> dict[str, str]:
         def text(s: str) -> str:
@@ -42,7 +57,7 @@ class Brief(BaseModel):
         return {
             "team": text(self.team),
             "work_type": text(self.work_type),
-            "decision_date": self.decision_date.isoformat(),
+            "decision_date": self.decision_date,
             "intent": text(self.intent),
             "must_achieve": bullets(self.must_achieve),
             "hard_exclusions": bullets(self.hard_exclusions),
@@ -57,7 +72,7 @@ class Brief(BaseModel):
 
 
 def load_brief(path: Path) -> Brief:
-    data = yaml.safe_load(Path(path).read_text())
-    if not isinstance(data, dict):
-        raise ValueError("it is empty or not a YAML mapping of brief fields")
-    return Brief(**data)
+    text = Path(path).read_text(encoding="utf-8")
+    if not text.strip():
+        raise ValueError("it is empty")
+    return from_json(Brief, json.loads(text))

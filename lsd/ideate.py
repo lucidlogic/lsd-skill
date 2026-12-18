@@ -1,4 +1,5 @@
 """Ideate: method C on a brief, for the /lsd skill. Each run goes to its own ideas/<id>/<n>/ folder."""
+from __future__ import annotations
 
 import asyncio
 import os
@@ -36,7 +37,7 @@ async def ideate(path: Path, root: Path, cfg: Config, make_llm: Callable[[Path],
     brief = load_brief(path)
     out_dir = _next_dir(root, brief.id)
     out_dir.mkdir(parents=True)
-    shutil.copy(path, out_dir / "brief.yaml")  # the brief may be edited between runs; keep what this one ran on
+    shutil.copy(path, out_dir / "brief.json")  # the brief may be edited between runs; keep what this one ran on
     llm = make_llm(out_dir / "calls.jsonl")
     out = Outcome()
     start = time.monotonic()

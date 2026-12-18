@@ -1,8 +1,13 @@
+from __future__ import annotations
+
+import dataclasses
+import json
+
 import pytest
-from pydantic import ValidationError
 
 from lsd.brief import Brief, load_brief
 from lsd.prompts import TEMPLATES, render
+from lsd.shape import from_json
 from tests.fakes import BRIEF_PATH
 
 EXTRA = {
@@ -32,11 +37,11 @@ def test_load_brief_and_vars():
     assert "Posters" in v["tried"] and "because" in v["tried"]
 
 
-@pytest.mark.parametrize("text", ["", "- a list, not a mapping\n"])
-def test_load_brief_refuses_empty_or_non_mapping_yaml(tmp_path, text):
-    path = tmp_path / "brief.yaml"
-    path.write_text(text)
-    with pytest.raises(ValueError, match="empty or not a YAML mapping"):
+@pytest.mark.parametrize("text, why", [("", "it is empty"), ("[]", "expected object")])
+def test_load_brief_refuses_empty_or_non_object_json(tmp_path, text, why):
+    path = tmp_path / "brief.json"
+    path.write_text(text, encoding="utf-8")
+    with pytest.raises(ValueError, match=why):
         load_brief(path)
 
 
@@ -52,7 +57,7 @@ def test_every_method_prompt_carries_the_whole_brief():
     """Spec §3: every method gets the same brief, examples, existing ideas, constraints and seeds."""
     b = load_brief(BRIEF_PATH)
     marked = {k: f"<<{k}>>" for k in b.prompt_vars()}
-    assert set(marked) == set(Brief.model_fields) - {"id"}  # a new brief field must reach the prompts too
+    assert set(marked) == {f.name for f in dataclasses.fields(Brief)} - {"id"}  # a new brief field must reach the prompts too
     for name in ["baseline", "mutate", "judge"]:
         r = render(name, marked | EXTRA[name])
         assert [k for k, v in marked.items() if v not in r.system + r.user] == [], name
@@ -71,18 +76,24 @@ def test_render_unfilled_raises():
 def test_brief_rejects_bad_id_and_four_criteria():
     base = dict(id="garden-club", team="t", work_type="w", decision_date="2026-12-01", intent="i", must_achieve=["a"])
     Brief(**base)
-    with pytest.raises(ValidationError):
+    with pytest.raises(ValueError, match="id: must be a lowercase name"):
         Brief(**base | {"id": "Garden Club"})
-    with pytest.raises(ValidationError):
-        Brief(**base | {"must_achieve": ["a", "b", "c", "d"]})
-    with pytest.raises(ValidationError):
-        Brief(**base | {"must_achieve": []})
+    for outcomes in (["a", "b", "c", "d"], []):
+        with pytest.raises(ValueError, match="must_achieve: give 1 to 3 outcomes"):
+            Brief(**base | {"must_achieve": outcomes})
+
+
+@pytest.mark.parametrize("day", ["2027-3-1", "2027-02-30"])
+def test_brief_refuses_a_bad_date(day):
+    with pytest.raises(ValueError, match="decision_date: must be an ISO date"):
+        Brief(id="a", team="t", work_type="w", decision_date=day, intent="i", must_achieve=["a"])
 
 
 def test_brief_rejects_a_mistyped_key():
     base = dict(id="garden-club", team="t", work_type="w", decision_date="2026-12-01", intent="i", must_achieve=["a"])
-    with pytest.raises(ValidationError, match="hard_exclusion"):
-        Brief(**base | {"hard_exclusion": ["no paid ads"]})
+    data = json.loads(BRIEF_PATH.read_text(encoding="utf-8")) | {"hard_exclusion": ["no paid ads"]}
+    with pytest.raises(ValueError, match="hard_exclusion: unknown field"):
+        from_json(Brief, data)
 
 
 def test_mutate_asks_for_a_first_test():

@@ -7,7 +7,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WRAPPER = ROOT / "bin" / "lsd-ideas"
-BRIEF = ROOT / "tests" / "fixtures" / "garden-club.yaml"
+BRIEF = ROOT / "tests" / "fixtures" / "garden-club.json"
 
 
 def run(tmp_path, args, wrapper=WRAPPER, path=None):

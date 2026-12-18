@@ -1,4 +1,5 @@
 """The lsd-ideas command line: `ideate <brief>` runs the idea loop, `--version` prints the version."""
+from __future__ import annotations
 
 import argparse
 import asyncio
@@ -10,8 +11,6 @@ from pathlib import Path
 from typing import Callable, NoReturn
 
 import openai
-import yaml
-from pydantic import ValidationError
 
 from lsd.brief import load_brief
 from lsd.config import Config, load_config
@@ -44,12 +43,8 @@ def _parser() -> argparse.ArgumentParser:
 def _ideate(path: Path, root: Path, cfg: Config) -> int:
     try:
         load_brief(path)
-    except ValidationError as e:
-        if any(err["loc"] == ("id",) for err in e.errors()):
-            _refuse(f"{path}: its id must be a lowercase name such as garden-club\n{e}")
-        _refuse(f"{path}: not a valid brief.\n{e}")
-    except (OSError, ValueError, TypeError, yaml.YAMLError) as e:  # missing, a folder, bad YAML, empty, not a mapping
-        _refuse(f"{path}: can't read it as a brief: {e}")
+    except (OSError, ValueError) as e:  # missing, a folder, bad JSON, empty, a bad field
+        _refuse(f"{path}: can't use it as a brief: {e}")
     if not os.environ.get("OPENAI_API_KEY"):
         _refuse("OPENAI_API_KEY is not set: export it before starting Claude Code")
     try:

@@ -1,4 +1,8 @@
-"""Test doubles for the LLM wrapper, plus shared test constants."""
+"""Test doubles for the LLM wrapper, plus shared test constants.
+
+garden-club.json is an invented test brief: Hollyhock Lane Community Garden and everything in it are fictional.
+"""
+from __future__ import annotations
 
 import itertools
 import json
@@ -15,7 +19,7 @@ from lsd.prompts import Rendered
 from lsd.schemas import BaselineOut, JudgeOut, MutateOut, NewCandidate, ScoreOut
 
 FIX = Path(__file__).parent / "fixtures"
-BRIEF_PATH = FIX / "garden-club.yaml"
+BRIEF_PATH = FIX / "garden-club.json"
 BRIEF = load_brief(BRIEF_PATH)
 R = Rendered("sys", "user", "h")
 MODEL = load_config().model  # what a reply reports by default
