@@ -60,7 +60,7 @@ def test_a_run_goes_end_to_end_through_claude(brief, tmp_path, fake_claude, caps
 def test_a_usage_limit_mid_run_exits_1_with_claudes_message(brief, fake_claude, capsys):
     fake_claude.set(fail_role="judge", fail_result="You've hit your limit · resets 5pm")
     assert main(["ideate", str(brief)]) == 1
-    assert "stopped early (judge: You've hit your limit · resets 5pm); used " in capsys.readouterr().out
+    assert "stopped early (judge: You've hit your limit · resets 5pm); used 0 min, " in capsys.readouterr().out
 
 
 def test_an_unusable_model_stops_after_the_baseline(brief, fake_claude, capsys):

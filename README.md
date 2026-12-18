@@ -13,7 +13,7 @@ Claude Code only: tested in the terminal; the VS Code and JetBrains extensions a
 
 ## Needs
 
-Claude Code, signed in, and `python3` 3.9+ (on macOS it comes with the Xcode Command Line Tools, which git also uses). Nothing else to install.
+Claude Code, signed in, on macOS or Linux, and `python3` 3.9+ (on macOS it comes with the Xcode Command Line Tools, which git also uses). Nothing else to install.
 
 ## Use
 
@@ -21,7 +21,7 @@ Type `/lsd` (it shows as `/lsd:lsd` if another skill is named lsd) and describe 
 
 ## Cost and time
 
-About 5–7 minutes and 220,000–320,000 tokens per run (about $2.40–3.20 at API prices). On a Claude plan a run counts against your usage limits, and Pro's are the tightest. With an API key or cloud provider it is billed per token. Each run prints its calls, tokens and API-price figure.
+About 5–7 minutes and 220,000–320,000 tokens per run (about $2.40–3.20 at API prices, measured on `claude-opus-5-5`; a cheaper model costs less, a pricier one more). On a Claude plan a run counts against your usage limits, and Pro's are the tightest. With an API key or cloud provider it is billed per token. Each run prints its calls, tokens and API-price figure.
 
 ## Where files go
 

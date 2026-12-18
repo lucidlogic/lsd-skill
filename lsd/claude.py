@@ -44,6 +44,9 @@ def resolve_model(env: Mapping[str, str]) -> Optional[str]:
     named = env.get("LSD_MODEL", "").strip()
     if named:
         return named
+    exported = env.get("ANTHROPIC_MODEL", "").strip()
+    if exported:
+        return exported
     config = env.get("CLAUDE_CONFIG_DIR") or os.path.join(os.path.expanduser("~"), ".claude")
     try:
         with open(os.path.join(config, "settings.json"), encoding="utf-8") as f:

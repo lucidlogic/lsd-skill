@@ -42,9 +42,9 @@ Write `~/.lsd/ideas/<name>/brief.json` (`$LSD_HOME/ideas/<name>/brief.json` when
 These figures were measured on `claude-opus-5-5`: say so, and that the cost scales with the model on `check`'s
 `model:` line, so a pricier model costs more and a cheaper one less.
 
-Run once they have said yes to that. On `billing: plan`, a yes given earlier in the conversation counts. On
-`billing: per-token` it does not: after `check`, state the real-money cost and ask for a yes, even if they already
-said to just run it.
+Run once they have said yes to that. On `billing: plan`, a yes given earlier counts: still tell them the plan
+line, then run without asking again. On `billing: per-token` it does not: after `check`, state the real-money cost
+and ask for a yes, even if they already said to just run it.
 
 ```json
 {
@@ -76,17 +76,17 @@ outlasts the 10-minute foreground limit. Wait for the completion notification.
 | Exit | Meaning | Next |
 |---|---|---|
 | 0 | Done | Present (step 4) |
-| 1 | Ended without ideas: an unusable reply, a Claude Code error such as a usage limit, or no candidate passed the finalist gate | Report the reason (for a usage limit, Claude's reset time), the usage and the folder it printed (on `billing: plan`, the dollar figure is only the API-price equivalent: the run used plan usage, not money); a rerun uses more of their Claude usage, so ask first |
+| 1 | Ended without ideas: an unusable reply, a Claude Code error such as a usage limit, or no candidate passed the finalist gate | Report the reason (for a usage limit, Claude's reset time), the usage (repeat `usage unknown for N calls` if it ends the line) and the folder it printed (on `billing: plan`, the dollar figure is only the API-price equivalent: the run used plan usage, not money); a rerun uses more of their Claude usage, so ask first |
 | 2, `can't use it as a brief` | The brief is missing, unreadable, not valid JSON, or has an invalid field; nothing used | Fix what it names and rerun |
 | 2, `can't find the claude command` | lsd needs Claude Code's `claude` command on PATH | Tell them to run Claude Code in a terminal (an IDE extension may not put `claude` on PATH) |
 | 2, `not signed in` | Claude Code is not signed in | Tell them to run `/login`, then rerun |
 | 2, `can't read Claude Code's sign-in status` | `claude auth status` failed | Report the first output line it quotes; have them run `claude auth status` (or `/login`), then rerun |
 | 2, python3 | `lsd needs python3 3.9 or newer` | On macOS, `xcode-select --install`; otherwise install Python 3.9+ |
 | 2, `can't write runs there` | lsd can't write its runs folder; nothing used | Tell them to set `LSD_HOME` to a folder they can write to, exported before starting Claude Code, and restart it |
-| 130 | Interrupted by Ctrl-C or stopped | Report the usage (on `billing: plan`, the dollars are only the API-price equivalent) and folder it printed |
+| 130 | Interrupted by Ctrl-C or stopped | Report the usage (repeat `usage unknown for N calls` if shown; on `billing: plan`, the dollars are only the API-price equivalent) and folder it printed |
 
 ## 4. Present
 
 Read the `final.md` path the run printed (`$LSD_HOME/ideas/<name>/<n>/final.md`). For each idea give its title, the
 idea in 2 to 3 plain sentences in the person's own terms, and its smallest test. End with the time, calls and usage from
-the run's last line, and the path to the full text. When `check` said `billing: plan`, say the dollar figure is only the API-price equivalent: the run used plan usage, not money.
+the run's last line (repeat its `usage unknown for N calls` note if present), and the path to the full text. When `check` said `billing: plan`, say the dollar figure is only the API-price equivalent: the run used plan usage, not money.

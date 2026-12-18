@@ -78,7 +78,16 @@ def load_brief(path: Path) -> Brief:
         raise ValueError("it is empty")
     if len(text.encode("utf-8")) > MAX_BYTES:
         raise ValueError("it is over the 64 KB limit; shorten its text")
-    brief = from_json(Brief, json.loads(text))
-    if any("\x00" in v for v in brief.prompt_vars().values()):
+    try:
+        brief = from_json(Brief, json.loads(text))
+    except RecursionError:
+        raise ValueError("its brackets are nested too deeply") from None
+    fields = brief.prompt_vars().values()
+    if any("\x00" in v for v in fields):
         raise ValueError("a field holds a NUL character (\\u0000)")
+    try:
+        for v in fields:
+            v.encode("utf-8")
+    except UnicodeEncodeError:
+        raise ValueError("a field holds a character that is not valid UTF-8 (a lone \\ud800-style escape)") from None
     return brief

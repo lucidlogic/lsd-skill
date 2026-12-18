@@ -108,23 +108,23 @@ def test_ideate_reports_a_run_that_stopped_early(cfg, tmp_path, capsys):
     final = asyncio.run(ideate(path, tmp_path, cfg, stopping_factory(cfg)))
     assert final is None
     assert capsys.readouterr().out == (  # baseline, 6 mutates and the judge
-        "garden-club: stopped early (judge: ValueError: refusal); used 8 calls, 0 tokens, about $0.45 at API prices; on a Claude plan this counts against your usage;"
+        "garden-club: stopped early (judge: ValueError: refusal); used 0 min, 8 calls, 0 tokens, about $0.45 at API prices; on a Claude plan this counts against your usage;"
         f" logs in {tmp_path / 'ideas' / 'garden-club' / '1'}\n")
 
 
 def test_ideate_reports_a_run_where_no_candidate_passed_the_gate(cfg, tmp_path, capsys):
     gate = [False] * len(BRIEF.must_achieve)
     assert asyncio.run(ideate(put_brief(tmp_path), tmp_path, cfg, rejudged(cfg, must_achieve=gate))) is None
-    assert capsys.readouterr().out == (f"garden-club: no candidate passed the finalist gate; used {FULL_RUN};"
+    assert capsys.readouterr().out == (f"garden-club: no candidate passed the finalist gate; used 0 min, {FULL_RUN};"
                                        f" logs in {tmp_path / 'ideas' / 'garden-club' / '1'}\n")
 
 
 @pytest.mark.parametrize("role, error, used, reason", [
-    ("mutate", RuntimeError("connection reset"), "1 calls, 0 tokens, about $0.05",  # the baseline was used
+    ("mutate", RuntimeError("connection reset"), "0 min, 1 calls, 0 tokens, about $0.05",  # the baseline was used
      "failed (RuntimeError: connection reset)"),
-    ("baseline", KeyboardInterrupt(), "0 calls, 0 tokens, about $0.00", "interrupted"),
+    ("baseline", KeyboardInterrupt(), "0 min, 0 calls, 0 tokens, about $0.00", "interrupted"),
     # how a real Ctrl-C reaches run_c under asyncio.run
-    ("baseline", asyncio.CancelledError(), "0 calls, 0 tokens, about $0.00", "interrupted"),
+    ("baseline", asyncio.CancelledError(), "0 min, 0 calls, 0 tokens, about $0.00", "interrupted"),
 ])
 def test_ideate_prints_the_usage_and_folder_before_reraising(cfg, tmp_path, capsys, role, error, used, reason):
     with pytest.raises(type(error)):
@@ -185,13 +185,14 @@ def test_ideate_command_exits_1_when_no_candidate_passes_the_gate(tmp_path, monk
     gate = [False] * len(BRIEF.must_achieve)
     cli_env(tmp_path, monkeypatch, lambda cfg: rejudged(cfg, must_achieve=gate))
     assert main(["ideate", str(BRIEF_PATH)]) == 1
-    assert capsys.readouterr().out.split("\n", 2)[2] == (f"garden-club: no candidate passed the finalist gate; used {FULL_RUN};"
+    assert capsys.readouterr().out.split("\n", 2)[2] == (f"garden-club: no candidate passed the finalist gate; used 0 min, {FULL_RUN};"
                                        f" logs in {tmp_path / 'home' / 'ideas' / 'garden-club' / '1'}\n")
 
 
 @pytest.mark.parametrize("text, why", [
     ('{"id": ', "Expecting"),  # bad JSON
     ("", "empty"),
+    ("[" * 30000, "nested too deeply"),
     ("[]", "expected object"),
     (None, "No such file"),
 ])
@@ -237,7 +238,8 @@ def test_ideate_command_names_the_bad_field(tmp_path, monkeypatch, capsys):
 
 @pytest.mark.parametrize("changes, why", [
     ({"intent": "grow\x00the club"}, "NUL character"),  # it would crash the claude child's launch
-    ({"context": "x" * 65536}, "over the 64 KB limit"),  # the brief travels in one command-line argument
+    ({"context": "x" * 65536}, "over the 64 KB limit"),
+    ({"intent": "\ud800"}, "UTF-8"),  # a lone surrogate would crash the child's launch  # the brief travels in one command-line argument
 ])
 def test_ideate_command_refuses_a_brief_the_claude_command_line_cannot_carry(tmp_path, monkeypatch, capsys, changes, why):
     cli_env(tmp_path, monkeypatch)
@@ -271,7 +273,7 @@ def test_sigterm_takes_the_interrupted_path(tmp_path):
     assert [p.stdout.readline().strip() for _ in range(3)][-1] == "ready"  # after the two check lines
     p.send_signal(signal.SIGTERM)
     out, err = p.communicate(timeout=30)
-    assert "garden-club: interrupted; used 0 calls, 0 tokens, about $0.00 at API prices; on a Claude plan this counts against your usage; logs in " in out
+    assert "garden-club: interrupted; used 0 min, 0 calls, 0 tokens, about $0.00 at API prices; on a Claude plan this counts against your usage; logs in " in out
     assert "KeyboardInterrupt" in err and p.returncode == -signal.SIGINT  # killed by SIGINT: a shell reports 130
 
 

@@ -39,20 +39,23 @@ async def ideate(path: Path, root: Path, cfg: Config, make_llm: Callable[[Path],
     llm = make_llm(out_dir / "calls.jsonl")
     out = Outcome()
     start = time.monotonic()
+
+    def elapsed() -> str:
+        return f"{(time.monotonic() - start) / 60:.0f} min"
+
     try:
         await run_c(brief, cfg, llm, out, out_dir)
     except CallFailed as e:
-        print(f"{brief.id}: stopped early ({e}); used {llm.summary()}; logs in {out_dir}")
+        print(f"{brief.id}: stopped early ({e}); used {elapsed()}, {llm.summary()}; logs in {out_dir}")
         return None
     except BaseException as e:  # any other error, or Ctrl-C: say what was used and where before re-raising
         stopped = isinstance(e, (KeyboardInterrupt, asyncio.CancelledError))  # Ctrl-C arrives as either
         reason = "interrupted" if stopped else f"failed ({type(e).__name__}: {e})"
-        print(f"{brief.id}: {reason}; used {llm.summary()}; logs in {out_dir}")
+        print(f"{brief.id}: {reason}; used {elapsed()}, {llm.summary()}; logs in {out_dir}")
         raise
     if not out.finalists:
-        print(f"{brief.id}: no candidate passed the finalist gate; used {llm.summary()}; logs in {out_dir}")
+        print(f"{brief.id}: no candidate passed the finalist gate; used {elapsed()}, {llm.summary()}; logs in {out_dir}")
         return None
     final = out_dir / "final.md"
-    minutes = (time.monotonic() - start) / 60
-    print(f"{brief.id}: {len(out.finalists)} ideas in {final} ({minutes:.0f} min, {llm.summary()})")
+    print(f"{brief.id}: {len(out.finalists)} ideas in {final} ({elapsed()}, {llm.summary()})")
     return final

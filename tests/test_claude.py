@@ -48,6 +48,8 @@ def test_model_order(monkeypatch, tmp_path):
     env = {"CLAUDE_CONFIG_DIR": str(cfg_dir)}
     assert resolve_model({**env, "LSD_MODEL": " claude-x "}) == "claude-x"
     assert resolve_model({**env, "LSD_MODEL": ""}) == "sonnet"
+    assert resolve_model({**env, "ANTHROPIC_MODEL": "haiku"}) == "haiku"
+    assert resolve_model({**env, "ANTHROPIC_MODEL": "haiku", "LSD_MODEL": "claude-x"}) == "claude-x"
     home = tmp_path / "home"
     (home / ".claude").mkdir(parents=True)
     (home / ".claude" / "settings.json").write_text('{"model": "opus"}', encoding="utf-8")
@@ -69,7 +71,7 @@ def test_call_argv():
             "--effort", "high", *LEAN]
     assert call_argv("/c", "S", {"type": "object"}, "high", None) == base
     assert call_argv("/c", "S", {"type": "object"}, "high", "m") == base + ["--model", "m"]
-    assert "--bare" not in base
+    assert "--bare" not in call_argv("/c", "S", {"type": "object"}, "high", "m")
 
 
 def test_run_passes_stdin_and_returns_output(fake_claude, tmp_path):
