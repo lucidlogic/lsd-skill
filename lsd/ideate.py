@@ -44,7 +44,7 @@ async def ideate(path: Path, root: Path, cfg: Config, make_llm: Callable[[Path],
     except CallFailed as e:
         print(f"{brief.id}: stopped early ({e}); used {llm.summary()}; logs in {out_dir}")
         return None
-    except BaseException as e:  # a bug or Ctrl-C: say what was used and where before re-raising
+    except BaseException as e:  # any other error, or Ctrl-C: say what was used and where before re-raising
         stopped = isinstance(e, (KeyboardInterrupt, asyncio.CancelledError))  # Ctrl-C arrives as either
         reason = "interrupted" if stopped else f"failed ({type(e).__name__}: {e})"
         print(f"{brief.id}: {reason}; used {llm.summary()}; logs in {out_dir}")

@@ -4,7 +4,7 @@ Each attempt is recorded, at the API price Claude Code reports, before its outpu
 attempt is unusable, and retried once, if it gets no reply by DEADLINE_S, prints something other than JSON, is an
 error reply, reports no usage, holds no structured output, or its output fails the schema or `validate`. A timed-out
 attempt, or one that printed no JSON, may still have used the plan, but its usage is unknown: it is recorded at $0
-with `usage_known` false.
+with `usage_known` false. A reply without usage keeps its reported cost, also with `usage_known` false.
 """
 from __future__ import annotations
 
@@ -55,7 +55,7 @@ class CallRecord:
     stop_reason: str
     attempt: int
     ok: bool
-    usage_known: bool = True  # false: it may have used the plan, but is logged at $0 (a timeout, or no usage reported)
+    usage_known: bool = True  # false: its tokens are unknown and logged as 0 (a timeout, no JSON, or no usage)
     error: str = ""
     meta: dict = field(default_factory=dict)
 
