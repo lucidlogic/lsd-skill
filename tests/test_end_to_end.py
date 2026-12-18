@@ -12,6 +12,7 @@ from pathlib import Path
 
 import pytest
 
+from lsd.claude import BRIEF_ONLY
 from lsd.cli import main
 from tests.fakes import BRIEF_PATH
 
@@ -43,6 +44,7 @@ def test_a_run_goes_end_to_end_through_claude(brief, tmp_path, fake_claude, caps
     run_dir = (tmp_path / "home" / "ideas" / "garden-club" / "1").resolve()
     for c in calls:
         assert c["argv"][c["argv"].index("--model") + 1] == "claude-x"
+        assert c["argv"][c["argv"].index("--system-prompt") + 1].endswith(BRIEF_ONLY)
         assert Path(c["cwd"]).resolve() == run_dir
         assert c["env"]["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
         assert c["env"]["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"

@@ -9,7 +9,7 @@ import time
 import pytest
 
 from lsd.claude import (
-    ClaudeMissing, Login, NotSignedIn, call_argv, child_env, find_claude, login, resolve_model, run,
+    BRIEF_ONLY, ClaudeMissing, Login, NotSignedIn, call_argv, child_env, find_claude, login, resolve_model, run,
 )
 
 LEAN = ["--tools", "", "--output-format", "json", "--no-session-persistence", "--strict-mcp-config",
@@ -67,11 +67,12 @@ def test_no_model_when_nothing_names_one(tmp_path, content):
 
 
 def test_call_argv():
-    base = ["/c", "-p", "--system-prompt", "S", "--json-schema", '{"type": "object"}',
+    base = ["/c", "-p", "--system-prompt", "S\n\n" + BRIEF_ONLY, "--json-schema", '{"type": "object"}',
             "--effort", "high", *LEAN]
     assert call_argv("/c", "S", {"type": "object"}, "high", None) == base
     assert call_argv("/c", "S", {"type": "object"}, "high", "m") == base + ["--model", "m"]
     assert "--bare" not in call_argv("/c", "S", {"type": "object"}, "high", "m")
+    assert call_argv("/c", "S", {}, "high", None)[3].endswith(BRIEF_ONLY)
 
 
 def test_run_passes_stdin_and_returns_output(fake_claude, tmp_path):

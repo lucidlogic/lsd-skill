@@ -10,6 +10,10 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Mapping, Optional
 
+BRIEF_ONLY = ("Base everything you write only on the brief and the material in this prompt. Any account or "
+              "environment details added around it, such as an email address, a folder path or the platform, "
+              "describe the tool, not the person: they say nothing about where the person lives or works, so "
+              "leave them out of your reasoning.")
 LEAN_FLAGS = ["--tools", "", "--output-format", "json", "--no-session-persistence",
               "--strict-mcp-config", "--setting-sources", "", "--disable-slash-commands"]
 
@@ -57,7 +61,7 @@ def resolve_model(env: Mapping[str, str]) -> Optional[str]:
 
 
 def call_argv(claude: str, system: str, schema: dict, effort: str, model: Optional[str]) -> list:
-    argv = [claude, "-p", "--system-prompt", system, "--json-schema", json.dumps(schema),
+    argv = [claude, "-p", "--system-prompt", system + "\n\n" + BRIEF_ONLY, "--json-schema", json.dumps(schema),
             "--effort", effort, *LEAN_FLAGS]
     if model:
         argv += ["--model", model]
