@@ -75,8 +75,9 @@ outlasts the 10-minute foreground limit. Wait for the completion notification.
 | 2, brief | The brief is missing, unreadable, not valid JSON, or has an invalid field; nothing used | Fix what it names and rerun |
 | 2, `can't find the claude command` | lsd needs Claude Code's `claude` command on PATH | Tell them to run Claude Code in a terminal (an IDE extension may not put `claude` on PATH) |
 | 2, `not signed in` | Claude Code is not signed in | Tell them to run `/login`, then rerun |
+| 2, `can't read Claude Code's sign-in status` | `claude auth status` failed | Report the first output line it quotes; have them run `claude auth status` (or `/login`), then rerun |
 | 2, python3 | `lsd needs python3 3.9 or newer` | On macOS, `xcode-select --install`; otherwise install Python 3.9+ |
-| 2, `LSD_HOME` | Permission denied writing `~/.lsd`; nothing used | Tell them to set `LSD_HOME` to a folder they can write to, exported before starting Claude Code, and restart it |
+| 2, `can't write runs there` | lsd can't write its runs folder; nothing used | Tell them to set `LSD_HOME` to a folder they can write to, exported before starting Claude Code, and restart it |
 | 130 | Interrupted by Ctrl-C or stopped | Report the usage and folder it printed |
 
 ## 4. Present
