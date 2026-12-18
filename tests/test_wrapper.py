@@ -1,33 +1,47 @@
+from __future__ import annotations
+
+import json
 import os
+import re
 import shutil
 import subprocess
+import sys
 from pathlib import Path
+
+from lsd import __version__
+from lsd.ideate import home
 
 ROOT = Path(__file__).resolve().parent.parent
 WRAPPER = ROOT / "bin" / "lsd-ideas"
-BRIEF = ROOT / "tests" / "fixtures" / "garden-club.yaml"
+NO_PYTHON = "lsd needs python3 3.9 or newer (on macOS: xcode-select --install)\n"
 
 
-def run(tmp_path, args, wrapper=WRAPPER, path=None):
-    env = {k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"}
-    # keep uv's cache usable while HOME moves, so nothing is re-downloaded
-    cache = subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True).stdout.strip()
-    env.update(HOME=str(tmp_path / "home"), LSD_HOME=str(tmp_path / "home dir"), UV_CACHE_DIR=cache)
-    if path:
-        env["PATH"] = path
-    return subprocess.run([str(wrapper), *args], env=env, capture_output=True, text=True)
+def run(tmp_path, args, wrapper=WRAPPER, path=None, cwd=None, **env_extra):
+    env = dict(os.environ)
+    env.update(HOME=str(tmp_path / "home"), LSD_HOME=str(tmp_path / "home dir"))
+    env["PATH"] = path or f"{os.path.dirname(sys.executable)}:/usr/bin:/bin"
+    env.update(env_extra)
+    return subprocess.run([str(wrapper), *args], env=env, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
 
 
-def test_without_uv_exits_2_with_the_install_link(tmp_path):
-    r = run(tmp_path, ["--version"], path="/usr/bin:/bin")
-    assert r.returncode == 2
-    assert "https://docs.astral.sh/uv/getting-started/installation/" in r.stderr
+def test_without_python3_exits_2(tmp_path):
+    r = run(tmp_path, ["--version"], path="/nonexistent")
+    assert (r.returncode, r.stderr) == (2, NO_PYTHON)
+
+
+def test_an_old_python3_exits_2(tmp_path):
+    fake = tmp_path / "oldpython"
+    fake.mkdir()
+    (fake / "python3").write_text("#!/bin/sh\nexit 1\n", encoding="utf-8")
+    (fake / "python3").chmod(0o755)
+    r = run(tmp_path, ["--version"], path=f"{fake}:/usr/bin:/bin")
+    assert (r.returncode, r.stderr) == (2, NO_PYTHON)
 
 
 def test_runs_from_a_path_with_spaces(tmp_path):
     dest = tmp_path / "with space"
     files = subprocess.run(
-        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, check=True
+        ["git", "ls-files"], cwd=ROOT, capture_output=True, text=True, encoding="utf-8", check=True
     ).stdout.split("\n")
     for f in filter(None, files):
         if (ROOT / f).exists():
@@ -35,36 +49,31 @@ def test_runs_from_a_path_with_spaces(tmp_path):
             shutil.copy2(ROOT / f, dest / f)
     r = run(tmp_path, ["--version"], wrapper=dest / "bin" / "lsd-ideas")
     assert r.returncode == 0, r.stderr
-    assert "0.1.0" in r.stdout
+    assert r.stdout == "lsd-ideas 0.2.0\n"
 
 
-def test_without_any_key_exits_2(tmp_path):
-    r = run(tmp_path, ["ideate", str(BRIEF)])
-    assert r.returncode == 2
-    assert "OPENAI_API_KEY" in r.stderr
-
-
-def fake_uv(tmp_path):
-    """A `uv` that prints what the wrapper hands it, so no venv is built."""
-    bin_dir = tmp_path / "fakebin"
-    bin_dir.mkdir()
-    uv = bin_dir / "uv"
-    uv.write_text('#!/bin/sh\necho "$UV_PROJECT_ENVIRONMENT|$LSD_HOME"\n')
-    uv.chmod(0o755)
-    return bin_dir
-
-
-def run_with_home(tmp_path, lsd_home, cwd):
-    env = {"PATH": f"{fake_uv(tmp_path)}:/usr/bin:/bin", "HOME": str(tmp_path / "home"), "LSD_HOME": lsd_home}
-    r = subprocess.run([str(WRAPPER)], env=env, cwd=cwd, capture_output=True, text=True)
+def test_ignores_python_files_in_the_current_folder(tmp_path):
+    cwd = tmp_path / "cwd"
+    cwd.mkdir()
+    (cwd / "json.py").write_text("raise RuntimeError('picked up json.py')\n", encoding="utf-8")
+    r = run(tmp_path, ["--version"], cwd=cwd, PYTHONPATH=str(cwd))
     assert r.returncode == 0, r.stderr
-    return r.stdout.strip()
+    assert r.stdout == "lsd-ideas 0.2.0\n"
 
 
-def test_literal_tilde_lsd_home_means_the_home_folder(tmp_path):
-    home = tmp_path / "home"
-    assert run_with_home(tmp_path, "~/x", tmp_path) == f"{home}/x/venv|{home}/x"
+def test_versions_agree():
+    pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
+    declared = re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1)
+    plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
+    assert declared == plugin == __version__ == "0.2.0"
 
 
-def test_relative_lsd_home_is_made_absolute(tmp_path):
-    assert run_with_home(tmp_path, "rel dir", tmp_path) == f"{tmp_path}/rel dir/venv|{tmp_path}/rel dir"
+def test_home(tmp_path, monkeypatch):
+    monkeypatch.setenv("HOME", str(tmp_path / "h"))
+    monkeypatch.setenv("LSD_HOME", "~/x")
+    assert home() == tmp_path / "h" / "x"
+    monkeypatch.chdir(tmp_path)
+    monkeypatch.setenv("LSD_HOME", "rel dir")
+    assert home() == tmp_path / "rel dir"
+    monkeypatch.setenv("LSD_HOME", "")
+    assert home() == tmp_path / "h" / ".lsd"

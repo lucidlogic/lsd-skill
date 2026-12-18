@@ -1,5 +1,8 @@
+from __future__ import annotations
+
 import asyncio
 import json
+from dataclasses import replace
 
 from lsd.brief import NONE
 from lsd.method_c import run_c
@@ -8,7 +11,7 @@ from tests.fakes import BRIEF, scripted_c_llm
 
 
 def gen(tmp_path, r, kind):
-    return json.loads((tmp_path / f"gen_{r}_{kind}.json").read_text())
+    return json.loads((tmp_path / f"gen_{r}_{kind}.json").read_text(encoding="utf-8"))
 
 
 def assignment(out, r, slot):
@@ -76,7 +79,7 @@ def test_c_combine_breeds_top_two_survivors_in_different_niches(cfg, tmp_path):
 
 def test_c_barren_counts_effective_operator(cfg, tmp_path):
     # With 7 slots the fresh-operator quota is 3, so which operators count as barren changes the rotation.
-    cfg7 = cfg.model_copy(update={"mutation_slots": 7})
+    cfg7 = replace(cfg, mutation_slots=7)
     winners = ["c1-01-0", "c1-01-1", "c1-02-0", "c1-02-1", "c1-04-0", "c1-04-1"]
     out = Outcome(); llm = scripted_c_llm(cfg7, U={i: 9 for i in winners})
     asyncio.run(run_c(BRIEF, cfg7, llm, out, tmp_path))
@@ -110,5 +113,5 @@ def test_c_finalists_drawn_from_all_round4_scored(cfg, tmp_path):
     best = out.finalists[0]
     assert best.text == f"{best.title} explained\nSmallest test: {best.title} test"  # the shape A's finalists take
     assert f"[{best.id}] {best.title}: {best.text}" in llm.prompts["judge"][3].user  # what the judge was shown
-    final = (tmp_path / "final.md").read_text()
+    final = (tmp_path / "final.md").read_text(encoding="utf-8")
     assert "c4-05-1" in final and best.title in final and "fitness 8.40" in final

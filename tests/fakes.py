@@ -1,63 +1,24 @@
-"""Test doubles for the LLM wrapper, plus shared test constants."""
+"""Test doubles for the LLM wrapper, plus shared test constants.
+
+garden-club.json is an invented test brief: Hollyhock Lane Community Garden and everything in it are fictional.
+"""
+from __future__ import annotations
 
 import itertools
 import json
+from dataclasses import asdict
 from pathlib import Path
-from typing import Callable
-
-from openai.types.responses import Response
-from pydantic import BaseModel
+from typing import Any, Callable
 
 from lsd.brief import load_brief
-from lsd.config import load_config
-from lsd.llm import CallFailed, CallRecord, Usage, cost_usd
+from lsd.llm import CallFailed, CallRecord, Usage, summary
 from lsd.prompts import Rendered
 from lsd.schemas import BaselineOut, JudgeOut, MutateOut, NewCandidate, ScoreOut
 
 FIX = Path(__file__).parent / "fixtures"
-BRIEF_PATH = FIX / "garden-club.yaml"
+BRIEF_PATH = FIX / "garden-club.json"
 BRIEF = load_brief(BRIEF_PATH)
 R = Rendered("sys", "user", "h")
-MODEL = load_config().model  # what a reply reports by default
-
-
-def reply(obj, refusal=None, status="completed", reason=None, inp=1000, cached=0, cache_write=0, out=500,
-          model=MODEL, usage=True) -> Response:
-    """A Responses API response: a reasoning item, then a message holding `obj` (as JSON unless already a string)
-    or, if `refusal` is given, a refusal item.
-
-    `inp` counts cached and cache-written tokens and `out` counts reasoning tokens, as the API reports them.
-    """
-    text = obj if isinstance(obj, str) else json.dumps(obj)
-    content = ([{"type": "refusal", "refusal": refusal}] if refusal is not None
-               else [{"type": "output_text", "text": text, "annotations": []}])
-    return Response.model_validate({
-        "id": "resp_1", "object": "response", "created_at": 0, "model": model, "status": status,
-        "incomplete_details": {"reason": reason} if reason else None,
-        "parallel_tool_calls": True, "tool_choice": "auto", "tools": [],
-        "output": [
-            {"type": "reasoning", "id": "rs_1", "summary": []},
-            {"type": "message", "id": "msg_1", "role": "assistant", "status": status, "content": content},
-        ],
-        "usage": {
-            "input_tokens": inp, "input_tokens_details": {"cached_tokens": cached, "cache_write_tokens": cache_write},
-            "output_tokens": out, "output_tokens_details": {"reasoning_tokens": out // 2},
-            "total_tokens": inp + out,
-        } if usage else None,
-    })
-
-
-class FakeClient:
-    """Stands in for AsyncOpenAI: `responses.create(**kwargs)` records the request and returns the next reply."""
-
-    def __init__(self, replies: list):
-        self.replies = list(replies)
-        self.calls: list[dict] = []
-        self.responses = self
-
-    async def create(self, **kwargs):
-        self.calls.append(kwargs)
-        return self.replies.pop(0)
 
 
 class FakeLLM:
@@ -66,8 +27,8 @@ class FakeLLM:
     With a log_path, each call is appended there as JSONL, as LLM does.
     """
 
-    def __init__(self, cfg, handlers: dict[str, Callable[[Rendered, dict], BaseModel]], cost: dict[str, float | Callable[[dict], float]],
-                 log_path: Path | None = None):
+    def __init__(self, cfg, handlers: dict[str, Callable[[Rendered, dict], Any]],
+                 cost: dict[str, float | Callable[[dict], float]], log_path: Path | None = None):
         self.cfg = cfg
         self.handlers = handlers
         self.costs = cost
@@ -91,16 +52,19 @@ class FakeLLM:
             error = f"{type(e).__name__}: {e}"
         self.spent += c
         rec = CallRecord(
-            role=role, prompt_hash=prompt.hash, model=self.cfg.model, usage=Usage(), cost_usd=c,
-            elapsed_s=0.0, stop_reason="completed", attempt=1, ok=not error, error=error, meta=meta,
+            role=role, prompt_hash=prompt.hash, model="claude-test-model", usage=Usage(), cost_usd=c,
+            elapsed_s=0.0, stop_reason="success", attempt=1, ok=not error, error=error, meta=meta,
         )
         self.records.append(rec)
         if self.log_path:
-            with Path(self.log_path).open("a") as f:
-                f.write(rec.model_dump_json() + "\n")
+            with Path(self.log_path).open("a", encoding="utf-8") as f:
+                f.write(json.dumps(asdict(rec), ensure_ascii=False) + "\n")
         if error:
             raise CallFailed(f"{role}: {error}")
         return result
+
+    def summary(self) -> str:
+        return summary(self.records)
 
 
 def scripted_c_llm(cfg, U=None, niche=None, soft=None, fail_gate=()):

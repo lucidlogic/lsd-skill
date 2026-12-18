@@ -1,4 +1,5 @@
 """Method C: a baseline call, then rounds of mutate, judge and select; finalists from the last round."""
+from __future__ import annotations
 
 import json
 from dataclasses import asdict
@@ -31,7 +32,7 @@ def _combine_parents(survivors: list[Scored]) -> list[str]:
 
 
 def _write(path: Path, data) -> None:
-    path.write_text(json.dumps(data, indent=2) + "\n")
+    path.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def _final_md(brief_id: str, finalists: list[Scored], pool_size: int) -> str:
@@ -59,7 +60,7 @@ async def run_c(brief: Brief, cfg: Config, llm, out: Outcome, log_dir: Path) -> 
     log_dir = Path(log_dir)
     brief_vars = brief.prompt_vars()
     baseline = await llm.call("baseline", render("baseline", brief_vars), BaselineOut)
-    _write(log_dir / "baseline.json", baseline.model_dump())
+    _write(log_dir / "baseline.json", asdict(baseline))
 
     survivors: list[Scored] = []
     steering: list[str] = []
@@ -97,7 +98,7 @@ async def run_c(brief: Brief, cfg: Config, llm, out: Outcome, log_dir: Path) -> 
                 lineage = by_id[cand.parent_ids[0]].lineage if cand.parent_ids else cid
                 new.append({"id": cid, "operator": slot["operator"], "lineage": lineage, "round": r,
                             "title": cand.title, "text": idea_text(cand.description, cand.first_test)})
-                logged.append({"id": cid, **cand.model_dump()})
+                logged.append({"id": cid, **asdict(cand)})
             mutations.append({**slot, "candidates": logged})
         _write(log_dir / f"gen_{r}_mutations.json", mutations)
 
@@ -113,7 +114,7 @@ async def run_c(brief: Brief, cfg: Config, llm, out: Outcome, log_dir: Path) -> 
         _write(log_dir / f"gen_{r}_scores.json", {
             "round": r,
             "strictness": strictness,
-            "judge": verdict.model_dump(),
+            "judge": asdict(verdict),
             "assessed": [asdict(c) for c in assessed],
             "survivor_ids": [c.id for c in survivors],
         })
@@ -122,4 +123,4 @@ async def run_c(brief: Brief, cfg: Config, llm, out: Outcome, log_dir: Path) -> 
     finalists = pick_finalists(assessed, cfg.finalists)
     out.shortlisted_ids = [c.id for c in finalists]
     out.finalists = [Finalist(id=c.id, title=c.title, text=c.text) for c in finalists]
-    (log_dir / "final.md").write_text(_final_md(brief.id, finalists, len(assessed)))
+    (log_dir / "final.md").write_text(_final_md(brief.id, finalists, len(assessed)), encoding="utf-8")
