@@ -1,6 +1,6 @@
 [project]
 name = "lsd-ideas"
-version = "0.2.0"
+version = "0.2.1"
 description = "Four-round idea loop behind the /lsd skill"
 requires-python = ">=3.9"
 dependencies = []

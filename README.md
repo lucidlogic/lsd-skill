@@ -29,7 +29,7 @@ Briefs and runs live under `~/.lsd/ideas/<name>/` (set `LSD_HOME` to use another
 
 ## Privacy
 
-The brief and the loop's prompts go to your model provider through your own Claude Code, under your existing terms with it. There is no telemetry.
+Each run starts about 30 `claude -p` calls on your own machine, sending the brief and the loop's prompts to your model provider through your own Claude Code, under your existing terms with it, and fetches nothing else. There is no telemetry.
 
 ## Upgrading from 0.1
 

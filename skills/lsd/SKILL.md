@@ -32,7 +32,7 @@ other field they leave unanswered stays empty, and the prompts then read "none s
 
 Write `~/.lsd/ideas/<name>/brief.json` (`$LSD_HOME/ideas/<name>/brief.json` when `LSD_HOME` is set), where
 `<name>` is a short lowercase slug such as `retainer-clients`. Show the person the brief in a few lines. Then run
-`LSD_MODEL=<your exact model ID> lsd-ideas check`, putting your own exact model ID in place of
+`LSD_MODEL=<your exact model ID> sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas" check`, putting your own exact model ID in place of
 `<your exact model ID>`. If it exits 2, use the exit table in step 3. Its `billing:` line says what to ask:
 
 - `billing: plan (...)`: the run takes about 5–7 minutes and 220,000–320,000 tokens, counted against the plan's usage
@@ -70,7 +70,7 @@ outcomes. `tried` is a list of entries `{"idea": ..., "reason": ...}`: set aside
 
 ## 3. Run
 
-Run `LSD_MODEL=<your exact model ID> lsd-ideas ideate <that brief path>` with `run_in_background`, since a run
+Run `LSD_MODEL=<your exact model ID> sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas" ideate <that brief path>` with `run_in_background`, since a run
 outlasts the 10-minute foreground limit. Wait for the completion notification.
 
 | Exit | Meaning | Next |
