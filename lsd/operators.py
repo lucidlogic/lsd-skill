@@ -1,5 +1,7 @@
 """Mutation operators and their rotation across slots."""
 
+from __future__ import annotations
+
 # Descriptions are the "What it does" cells of spec section 5.
 OPERATORS: list[tuple[str, str]] = [
     ('inversion', 'Reverse a core assumption: who the customer is, who pays, what the goal is'),

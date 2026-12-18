@@ -17,7 +17,7 @@ from lsd.outcome import Outcome
 
 def home() -> Path:
     """Where runs live: $LSD_HOME, else ~/.lsd."""
-    return Path(os.environ.get("LSD_HOME", "~/.lsd")).expanduser()
+    return Path(os.environ.get("LSD_HOME") or "~/.lsd").expanduser().absolute()
 
 
 def _next_dir(root: Path, idea_id: str) -> Path:

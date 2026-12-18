@@ -1,19 +1,8 @@
 #!/bin/sh
-# Runs the lsd-ideas CLI from the plugin checkout, with its venv under $LSD_HOME.
-if ! command -v uv >/dev/null 2>&1; then
-  echo "uv is required: https://docs.astral.sh/uv/getting-started/installation/" >&2
+# Runs the lsd-ideas CLI from the plugin folder on the system python3, isolated from the user's Python setup.
+if ! command -v python3 >/dev/null 2>&1 || ! python3 -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null; then
+  echo "lsd needs python3 3.9 or newer (on macOS: xcode-select --install)" >&2
   exit 2
 fi
 root="$(cd "$(dirname "$0")/.." && pwd)"
-lsd_home="${LSD_HOME:-$HOME/.lsd}"
-case "$lsd_home" in
-  \~) lsd_home="$HOME" ;;
-  \~/*) lsd_home="$HOME/${lsd_home#\~/}" ;;
-esac
-case "$lsd_home" in
-  /*) ;;
-  *) lsd_home="$PWD/$lsd_home" ;;
-esac
-export LSD_HOME="$lsd_home"
-export UV_PROJECT_ENVIRONMENT="$LSD_HOME/venv"
-exec uv run --quiet --frozen --project "$root" lsd-ideas "$@"
+exec python3 -I -c 'import sys; sys.path.insert(0, sys.argv.pop(1)); from lsd.cli import main; sys.exit(main())' "$root" "$@"

@@ -1,5 +1,7 @@
 """Fitness, kill rules, survivor and finalist selection."""
 
+from __future__ import annotations
+
 from dataclasses import dataclass, replace
 
 from lsd.config import Config

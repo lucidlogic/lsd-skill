@@ -1,5 +1,7 @@
 """The mutate and judge calls each round makes."""
 
+from __future__ import annotations
+
 import asyncio
 from functools import partial
 

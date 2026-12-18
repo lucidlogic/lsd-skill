@@ -6,10 +6,10 @@ import asyncio
 import os
 import signal
 import sys
-from importlib.metadata import version
 from pathlib import Path
 from typing import Callable, NoReturn
 
+from lsd import __version__
 from lsd.brief import load_brief
 from lsd.claude import ClaudeMissing, NotSignedIn, child_env, find_claude, login, resolve_model
 from lsd.config import Config
@@ -31,7 +31,7 @@ def _refuse(msg: str) -> NoReturn:
 
 def _parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="lsd-ideas", description="Four-round idea loop behind the /lsd skill")
-    p.add_argument("--version", action="version", version=f"%(prog)s {version('lsd-ideas')}")
+    p.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     sub = p.add_subparsers(dest="command", required=True)
     sub.add_parser("check", help="show how Claude Code is signed in and which model the loop will use")
     idea = sub.add_parser("ideate", help="run the idea loop on a brief and write ideas to ~/.lsd/ideas/<id>/<n>/")

@@ -1,3 +1,5 @@
+from __future__ import annotations
+
 import pytest
 
 from lsd.fitness import assess, early_stop_signals, pick_finalists, select_survivors, Scored
