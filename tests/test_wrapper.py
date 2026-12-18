@@ -47,7 +47,7 @@ def test_without_any_key_exits_2(tmp_path):
 def fake_uv(tmp_path):
     """A `uv` that prints what the wrapper hands it, so no venv is built."""
     bin_dir = tmp_path / "fakebin"
-    bin_dir.mkdir()
+    bin_dir.mkdir(exist_ok=True)
     uv = bin_dir / "uv"
     uv.write_text('#!/bin/sh\necho "$UV_PROJECT_ENVIRONMENT|$LSD_HOME"\n')
     uv.chmod(0o755)
