@@ -23,7 +23,7 @@ def test_falls_back_to_the_session_binary(fake_claude, tmp_path):
     env = {"PATH": "/nonexistent", "CLAUDE_CODE_EXECPATH": str(fake_claude.path)}
     assert find_claude(env) == str(fake_claude.path)
     plain = tmp_path / "plain"
-    plain.write_text("x")
+    plain.write_text("x", encoding="utf-8")
     with pytest.raises(ClaudeMissing):
         find_claude({"PATH": "/nonexistent", "CLAUDE_CODE_EXECPATH": str(plain)})
 
@@ -89,6 +89,21 @@ def _pid(pid_dir):
     return int(files[0].name) if files else None
 
 
+@pytest.fixture
+def spawned(monkeypatch):
+    """The pids of the children run() starts, taken from the process objects themselves."""
+    pids = []
+    real = asyncio.create_subprocess_exec
+
+    async def spy(*args, **kwargs):
+        proc = await real(*args, **kwargs)
+        pids.append(proc.pid)
+        return proc
+
+    monkeypatch.setattr(asyncio, "create_subprocess_exec", spy)
+    return pids
+
+
 def _slow_argv(fake_claude, tmp_path):
     pids = tmp_path / "pids"
     pids.mkdir()
@@ -96,16 +111,15 @@ def _slow_argv(fake_claude, tmp_path):
     return call_argv(str(fake_claude.path), "S", {"properties": {"echo": {}}}, "high", None), pids
 
 
-def test_run_kills_the_child_on_timeout(fake_claude, tmp_path):
+def test_run_kills_the_child_on_timeout(fake_claude, tmp_path, spawned):
     argv, pids = _slow_argv(fake_claude, tmp_path)
     with pytest.raises(asyncio.TimeoutError):
         asyncio.run(run(argv, "x", child_env(os.environ), tmp_path, 0.5))
-    pid = _pid(pids)
-    assert pid is not None
-    _gone(pid)
+    assert len(spawned) == 1, "run() never started a child"
+    _gone(spawned[0])
 
 
-def test_run_kills_the_child_when_cancelled(fake_claude, tmp_path):
+def test_run_kills_the_child_when_cancelled(fake_claude, tmp_path, spawned):
     argv, pids = _slow_argv(fake_claude, tmp_path)
 
     async def go():
@@ -118,7 +132,8 @@ def test_run_kills_the_child_when_cancelled(fake_claude, tmp_path):
             await task
 
     asyncio.run(go())
-    _gone(_pid(pids))
+    assert len(spawned) == 1, "run() never started a child"
+    _gone(spawned[0])
 
 
 def test_login_on_a_plan(fake_claude):

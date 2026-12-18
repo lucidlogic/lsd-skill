@@ -50,7 +50,8 @@ def answer(role, stdin):
 def main(argv):
     if argv[:2] == ["auth", "status"]:
         default = {"loggedIn": True, "authMethod": "claude.ai", "subscriptionType": "pro"}
-        print(os.environ.get("FAKE_CLAUDE_AUTH", json.dumps(default)))
+        reply = os.environ.get("FAKE_CLAUDE_AUTH", json.dumps(default))
+        sys.stdout.buffer.write(reply.encode("utf-8") + b"\n")
         return 0
     stdin = sys.stdin.buffer.read().decode("utf-8")
     props = {}
@@ -65,7 +66,7 @@ def main(argv):
         f.write(json.dumps(entry) + "\n")
     pid_dir = os.environ.get("FAKE_CLAUDE_PID_DIR")
     if pid_dir:
-        open(os.path.join(pid_dir, str(os.getpid())), "w").close()
+        open(os.path.join(pid_dir, str(os.getpid())), "w", encoding="utf-8").close()
     sleep = os.environ.get("FAKE_CLAUDE_SLEEP")
     if sleep and os.environ.get("FAKE_CLAUDE_SLEEP_ROLE", role) in ("", role):
         time.sleep(float(sleep))
