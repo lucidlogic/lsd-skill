@@ -235,6 +235,18 @@ def test_ideate_command_names_the_bad_field(tmp_path, monkeypatch, capsys):
     assert e.value.code == 2 and "decision_date" in err and "lowercase" not in err
 
 
+@pytest.mark.parametrize("changes, why", [
+    ({"intent": "grow\x00the club"}, "NUL character"),  # it would crash the claude child's launch
+    ({"context": "x" * 65536}, "over the 64 KB limit"),  # the brief travels in one command-line argument
+])
+def test_ideate_command_refuses_a_brief_the_claude_command_line_cannot_carry(tmp_path, monkeypatch, capsys, changes, why):
+    cli_env(tmp_path, monkeypatch)
+    with pytest.raises(SystemExit) as e:
+        main(["ideate", str(edited_brief(tmp_path, **changes))])
+    err = capsys.readouterr().err
+    assert e.value.code == 2 and "brief.json: can't use it as a brief: " in err and why in err
+
+
 def test_sigterm_takes_the_interrupted_path(tmp_path):
     """A stopped background task sends SIGTERM; the run must still print its usage and folder, and exit 130-style."""
     script = (
@@ -260,7 +272,7 @@ def test_sigterm_takes_the_interrupted_path(tmp_path):
     p.send_signal(signal.SIGTERM)
     out, err = p.communicate(timeout=30)
     assert "garden-club: interrupted; used 0 calls, 0 tokens, about $0.00 at API prices; on a Claude plan this counts against your usage; logs in " in out
-    assert "KeyboardInterrupt" in err and p.returncode != 0
+    assert "KeyboardInterrupt" in err and p.returncode == -signal.SIGINT  # killed by SIGINT: a shell reports 130
 
 
 NOT_SIGNED_IN = "Claude Code is not signed in: run /login, then try again\n"

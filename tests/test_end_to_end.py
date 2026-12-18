@@ -97,6 +97,7 @@ def test_stopping_the_run_kills_every_claude_child(brief, tmp_path):
         proc.send_signal(signal.SIGTERM)
         out, _ = proc.communicate(timeout=30)
         assert "interrupted; used" in out
+        assert proc.returncode == -signal.SIGINT  # killed by SIGINT, which a shell reports as exit 130
         deadline = time.time() + 10
         while time.time() < deadline and any(alive(p) for p in pids):
             time.sleep(0.1)

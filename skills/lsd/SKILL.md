@@ -39,7 +39,12 @@ Write `~/.lsd/ideas/<name>/brief.json` (`$LSD_HOME/ideas/<name>/brief.json` when
   limits. Pro has the tightest limits, and a run can reach them. With extra usage turned on, usage past the limit is billed.
 - `billing: per-token (...)`: the run is billed in real money, about $⟨api-dollars⟩.
 
-Run once they have said yes to that; a yes given earlier in the conversation counts.
+These figures were measured on `claude-opus-5-5`: say so, and that the cost scales with the model on `check`'s
+`model:` line, so a pricier model costs more and a cheaper one less.
+
+Run once they have said yes to that. On `billing: plan`, a yes given earlier in the conversation counts. On
+`billing: per-token` it does not: after `check`, state the real-money cost and ask for a yes, even if they already
+said to just run it.
 
 ```json
 {

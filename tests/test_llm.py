@@ -143,6 +143,8 @@ def test_timeout_is_recorded_and_retried(cfg, tmp_path):
     assert (first.ok, first.stop_reason, first.usage_known, first.cost_usd) == (False, "timeout", False, 0)
     assert first.error == "no reply in 1800 s; the call was stopped and its usage is unknown"
     assert [r["stop_reason"] for r in logged(tmp_path)] == ["timeout", "success"]
+    assert llm.summary() == ("2 calls, 165 tokens, about $0.01 at API prices; on a Claude plan this counts against "
+                             "your usage; usage unknown for 1 calls")
 
 
 def test_two_failures_raise(cfg, tmp_path):  # output that fails the schema, then validate() raising ValueError

@@ -10,6 +10,7 @@ from pathlib import Path
 from lsd.shape import from_json
 
 NONE = "none supplied"
+MAX_BYTES = 64 * 1024  # the fields go to claude in one --system-prompt argument; Linux caps one at 128 KiB
 
 
 @dataclass
@@ -75,4 +76,9 @@ def load_brief(path: Path) -> Brief:
     text = Path(path).read_text(encoding="utf-8")
     if not text.strip():
         raise ValueError("it is empty")
-    return from_json(Brief, json.loads(text))
+    if len(text.encode("utf-8")) > MAX_BYTES:
+        raise ValueError("it is over the 64 KB limit; shorten its text")
+    brief = from_json(Brief, json.loads(text))
+    if any("\x00" in v for v in brief.prompt_vars().values()):
+        raise ValueError("a field holds a NUL character (\\u0000)")
+    return brief

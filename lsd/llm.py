@@ -63,7 +63,9 @@ class CallRecord:
 def summary(records: list[CallRecord]) -> str:
     tokens = sum(r.usage.total for r in records)
     cost = sum(r.cost_usd for r in records)
-    return f"{len(records)} calls, {tokens:,} tokens, about ${cost:.2f} at API prices; on a Claude plan this counts against your usage"
+    unknown = sum(not r.usage_known for r in records)
+    return (f"{len(records)} calls, {tokens:,} tokens, about ${cost:.2f} at API prices; on a Claude plan this counts against your usage"
+            + (f"; usage unknown for {unknown} calls" if unknown else ""))
 
 
 def _first_line(text: str) -> str:
