@@ -6,7 +6,7 @@ description: Use when someone asks lsd (or types /lsd) for ideas, directions or 
 # lsd: ideas for an open decision
 
 `lsd-ideas ideate` runs the four-round loop (method C) on a brief and returns up to 3 ideas, each with its smallest
-test. It runs on the person's own Claude Code with no key. One run takes about ⟨minutes⟩ minutes and ⟨tokens⟩ tokens.
+test. It runs on the person's own Claude Code with no key. One run takes about 5–7 minutes and 220,000–320,000 tokens.
 
 ## 1. Interview
 
@@ -35,9 +35,9 @@ Write `~/.lsd/ideas/<name>/brief.json` (`$LSD_HOME/ideas/<name>/brief.json` when
 `LSD_MODEL=<your exact model ID> lsd-ideas check`, putting your own exact model ID in place of
 `<your exact model ID>`. If it exits 2, use the exit table in step 3. Its `billing:` line says what to ask:
 
-- `billing: plan (...)`: the run takes about ⟨minutes⟩ minutes and ⟨tokens⟩ tokens, counted against the plan's usage
+- `billing: plan (...)`: the run takes about 5–7 minutes and 220,000–320,000 tokens, counted against the plan's usage
   limits. Pro has the tightest limits, and a run can reach them. With extra usage turned on, usage past the limit is billed.
-- `billing: per-token (...)`: the run is billed in real money, about $⟨api-dollars⟩.
+- `billing: per-token (...)`: the run is billed in real money, about $2.40–3.20.
 
 These figures were measured on `claude-opus-5-5`: say so, and that the cost scales with the model on `check`'s
 `model:` line, so a pricier model costs more and a cheaper one less.

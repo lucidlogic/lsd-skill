@@ -21,7 +21,7 @@ Type `/lsd` (it shows as `/lsd:lsd` if another skill is named lsd) and describe 
 
 ## Cost and time
 
-About ⟨minutes⟩ minutes and ⟨tokens⟩ tokens per run (about $⟨api-dollars⟩ at API prices). On a Claude plan a run counts against your usage limits, and Pro's are the tightest. With an API key or cloud provider it is billed per token. Each run prints its calls, tokens and API-price figure.
+About 5–7 minutes and 220,000–320,000 tokens per run (about $2.40–3.20 at API prices). On a Claude plan a run counts against your usage limits, and Pro's are the tightest. With an API key or cloud provider it is billed per token. Each run prints its calls, tokens and API-price figure.
 
 ## Where files go
 
