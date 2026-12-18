@@ -5,8 +5,9 @@ description: Use when someone asks lsd (or types /lsd) for ideas, directions or 
 
 # lsd: ideas for an open decision
 
-The `ideate` command runs the four-round loop (method C) on a brief and returns up to 3 ideas, each with its smallest
-test. It runs on the person's own Claude Code with no key. One run takes about 5–7 minutes and 220,000–320,000 tokens.
+This plugin's `ideate` command runs the four-round loop (method C) on a brief and returns up to 3 ideas, each with
+its smallest test. It runs on the person's own Claude Code with no key. One run takes about 5–7 minutes and
+220,000–320,000 tokens.
 
 ## 1. Interview
 
