@@ -7,8 +7,8 @@
     {
       "name": "lsd",
       "source": "./",
-      "description": "Better ideas for an open decision: a four-round mutate-and-judge loop on your own OpenAI key"
+      "description": "Better ideas for an open decision: a four-round mutate-and-judge loop on your own Claude Code"
     }
   ],
-  "description": "The /lsd brainstorming skill: better ideas for an open decision, on your own OpenAI key."
+  "description": "The /lsd brainstorming skill: better ideas for an open decision, on your own Claude Code."
 }

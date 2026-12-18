@@ -1,7 +1,7 @@
 {
   "name": "lsd",
   "version": "0.2.0",
-  "description": "Better ideas for an open decision: a four-round mutate-and-judge loop on your own OpenAI key",
+  "description": "Better ideas for an open decision: a four-round mutate-and-judge loop on your own Claude Code",
   "license": "MIT",
   "author": {
     "name": "lucidlogic"
