@@ -6,10 +6,6 @@ jobs:
       matrix:
         os: [ubuntu-latest, macos-latest]
         python: ["3.9", "3.13"]
-        exclude:
-          # setup-python has no darwin arm64 build of 3.9, and macos-latest is arm64
-          - os: macos-latest
-            python: "3.9"
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
