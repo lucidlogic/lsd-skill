@@ -1,11 +1,11 @@
 """What a run produces: its candidates, finalists, operator assignments and early-stop signals."""
+from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from pydantic import BaseModel
 
-
-class Finalist(BaseModel):
+@dataclass
+class Finalist:
     id: str
     title: str
     text: str

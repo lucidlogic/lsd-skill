@@ -8,12 +8,12 @@ from pathlib import Path
 
 import pytest
 
-from lsd.config import load_config
+from lsd.config import Config
 
 
 @pytest.fixture
 def cfg():
-    return load_config()
+    return Config()
 
 
 class FakeClaude:

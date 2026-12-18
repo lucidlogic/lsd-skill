@@ -1,44 +1,30 @@
-import re
+from __future__ import annotations
 
-import pytest
-import yaml
-from pydantic import ValidationError
+from dataclasses import asdict
 
-from lsd.config import DEFAULT_CONFIG, load_config
+from lsd.fitness import RULES
+from lsd.llm import ATTEMPTS, DEADLINE_S
 
 
 def test_config_values(cfg):
-    assert cfg.model == "gpt-5.5-2026-04-23" and cfg.effort == "high" and cfg.max_tokens == 64000
-    assert cfg.weights == {"U": 0.4, "F": 0.3, "G": 0.3}
-    assert cfg.strictness_schedule == [2, 3, 3, 4]
-    assert cfg.pricing.model_dump() == {"input": 5.00, "output": 30.00, "cache_read": 0.50, "cache_write": 5.00}
-    assert len(cfg.config_hash) == 12
+    assert asdict(cfg) == {
+        "effort": "high",
+        "weights": {"U": 0.4, "F": 0.3, "G": 0.3},
+        "strictness_schedule": (2, 3, 3, 4),
+        "rounds": 4,
+        "mutation_slots": 6,
+        "candidates_per_slot": 2,
+        "survivors": 6,
+        "niche_cap": 2,
+        "lineage_cap": 3,
+        "wildcard_slots": 1,
+        "fresh_operator_share": 0.4,
+        "finalists": 3,
+        "concurrency": 6,
+    }
+    assert (ATTEMPTS, DEADLINE_S) == (2, 1800)
 
 
-def bad_config(tmp_path, **changes):
-    """The packaged config.yaml with `changes` applied."""
-    data = yaml.safe_load(DEFAULT_CONFIG.read_text()) | changes
-    path = tmp_path / "config.yaml"
-    path.write_text(yaml.safe_dump(data))
-    return path
-
-
-@pytest.mark.parametrize("changes, message", [
-    ({"roundz": 4}, "roundz"),  # a mistyped key must fail, not be ignored
-    ({"pricing": {"input": 5.0, "output": 30.0, "cache_read": 0.5, "cache_write": 5.0, "reasoning": 30.0}},
-     "reasoning"),
-    ({"rounds": 5}, "strictness_schedule has 4 levels but rounds is 5"),
-    ({"rounds": 3}, "strictness_schedule has 4 levels but rounds is 3"),
-    ({"strictness_schedule": [2, 3, 3, 6]}, "strictness level 6 is not in the strictness table (1-5)"),
-    ({"strictness_schedule": [0, 3, 3, 4]}, "strictness level 0 is not in the strictness table (1-5)"),
-    ({"effort": "extreme"}, "effort"),
-])
-def test_config_is_checked_at_load(tmp_path, changes, message):
-    """A bad config fails when it is loaded, before any spend, not as an IndexError or KeyError mid-run in C."""
-    with pytest.raises(ValidationError, match=re.escape(message)):
-        load_config(bad_config(tmp_path, **changes))
-
-
-@pytest.mark.parametrize("effort", ["minimal", "low", "medium", "high"])
-def test_config_accepts_every_effort(tmp_path, effort):
-    assert load_config(bad_config(tmp_path, effort=effort)).effort == effort
+def test_schedule_has_one_known_level_per_round(cfg):
+    assert len(cfg.strictness_schedule) == cfg.rounds
+    assert all(level in RULES for level in cfg.strictness_schedule)

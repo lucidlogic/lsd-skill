@@ -1,235 +1,203 @@
+from __future__ import annotations
+
 import asyncio
 import json
 
-import httpx2  # a dev dependency: the SDK's public exports include no Response or MockTransport
-import openai
 import pytest
 
-import lsd.llm as llm_module
-from lsd.llm import CallFailed, LLM, Usage, cost_usd, text_format
+from lsd.claude import call_argv
+from lsd.llm import DEADLINE_S, LLM, CallFailed, CallRecord, Usage, summary
 from lsd.pool import gather_all
 from lsd.prompts import Rendered
 from lsd.schemas import BaselineOut
-from tests.fakes import FakeClient, R, reply
+from lsd.shape import json_schema
+from tests.fakes import R
 
-ONE_CALL = (1000 * 5.00 + 500 * 30.00) / 1e6  # a default reply: 1000 input and 500 output tokens
 OK = {"ideas": ["x"]}
+ENV = {"PATH": "/x"}
 
 
-def run(cfg, tmp_path, replies, **kw):
-    client = FakeClient(replies)
-    llm = LLM(cfg, tmp_path / "c.jsonl", client=client)
-    return llm, client, asyncio.run(llm.call("baseline", R, BaselineOut, **kw))
+def reply(code=0, **fields):
+    """A `claude -p --output-format json` reply as (exit code, stdout, stderr); a field set to None is left out."""
+    body = {
+        "type": "result", "subtype": "success", "is_error": False, "result": "ok", "total_cost_usd": 0.01,
+        "usage": {"input_tokens": 10, "cache_creation_input_tokens": 100, "cache_read_input_tokens": 5,
+                  "output_tokens": 50},
+        "modelUsage": {"claude-test-model": {}}, "structured_output": OK,
+    } | fields
+    return code, json.dumps({k: v for k, v in body.items() if v is not None}), ""
+
+
+class Runner:
+    """Stands in for claude.run: records each call's arguments, then replays the next scripted reply, a
+    (code, stdout, stderr) tuple or an exception to raise."""
+
+    def __init__(self, *replies):
+        self.replies = list(replies)
+        self.calls = []
+
+    async def __call__(self, argv, stdin, env, cwd, timeout):
+        self.calls.append((argv, stdin, env, cwd, timeout))
+        r = self.replies.pop(0)
+        if isinstance(r, BaseException):
+            raise r
+        return r
+
+
+def make(cfg, tmp_path, runner):
+    return LLM(cfg, tmp_path / "c.jsonl", "/x/claude", ENV, "claude-x", runner=runner)
+
+
+def run(cfg, tmp_path, *replies, **kw):
+    """One baseline call on an LLM made inside the running loop, as ideate makes it: (the LLM, the result)."""
+    runner = Runner(*replies)
+
+    async def go():
+        llm = make(cfg, tmp_path, runner)
+        return llm, await llm.call("baseline", R, BaselineOut, **kw)
+
+    return asyncio.run(go())
 
 
 def logged(tmp_path) -> list[dict]:
-    return [json.loads(line) for line in (tmp_path / "c.jsonl").read_text().splitlines()]
-
-
-def test_cost_usd(cfg):
-    u = Usage(input=1_000_000, output=1_000_000, cache_read=1_000_000, cache_write=1_000_000)
-    assert cost_usd(u, cfg.pricing) == pytest.approx(5.00 + 30.00 + 0.50 + 5.00)
+    return [json.loads(line) for line in (tmp_path / "c.jsonl").read_text(encoding="utf-8").splitlines()]
 
 
 def test_request_shape(cfg, tmp_path):
-    _, c, out = run(cfg, tmp_path, [reply(OK)])
-    assert out == BaselineOut(ideas=["x"])
-    kw = c.calls[0]
-    assert kw.keys() == {"model", "instructions", "input", "reasoning", "max_output_tokens", "text", "store", "timeout"}
-    assert kw["model"] == cfg.model and kw["instructions"] == R.system and kw["input"] == R.user
-    assert kw["reasoning"] == {"effort": "high"} and kw["max_output_tokens"] == cfg.max_tokens == 64000
-    assert kw["text"] == {"format": text_format(BaselineOut)}
-    assert kw["text"]["format"]["type"] == "json_schema" and kw["text"]["format"]["strict"] is True
-    assert kw["store"] is False  # briefs are real team work, and a single-turn call needs no stored state
-    # a long high-effort call must not hit the SDK's 600 s default, but a dead connection should still fail fast;
-    # the read deadline is ours, so the SDK never re-sends a timed-out (maybe billed) request
-    assert kw["timeout"].read is None and llm_module.DEADLINE_S >= 1200 and kw["timeout"].connect == 5.0
-    assert not {"temperature", "top_p", "top_logprobs", "seed", "frequency_penalty", "presence_penalty"} & kw.keys()
+    runner = Runner(reply())
+
+    async def go():
+        return await make(cfg, tmp_path, runner).call("baseline", R, BaselineOut)
+
+    assert asyncio.run(go()) == BaselineOut(ideas=["x"])
+    ((argv, stdin, env, cwd, timeout),) = runner.calls
+    assert argv == call_argv("/x/claude", "sys", json_schema(BaselineOut), "high", "claude-x")
+    assert stdin == "user" and env is ENV and cwd == tmp_path and timeout == DEADLINE_S
 
 
-def test_text_format_is_strict_json_schema():
-    f = text_format(BaselineOut)
-    assert f["type"] == "json_schema" and f["name"] == "BaselineOut" and f["strict"] is True
-    assert f["schema"]["additionalProperties"] is False and f["schema"]["required"] == ["ideas"]
+def test_reply_is_recorded_at_its_api_price(cfg, tmp_path):
+    llm, _ = run(cfg, tmp_path, reply())
+    (rec,) = llm.records
+    assert llm.usage == rec.usage == Usage(input=10, cache_write=100, cache_read=5, output=50)
+    assert llm.usage.total == 165 and llm.spent == rec.cost_usd == 0.01
+    assert rec.ok and rec.usage_known and rec.model == "claude-test-model" and rec.stop_reason == "success"
+    (line,) = logged(tmp_path)
+    assert line["usage"] == {"input": 10, "cache_write": 100, "cache_read": 5, "output": 50}
+    assert line["cost_usd"] == 0.01 and line["role"] == "baseline" and line["prompt_hash"] == "h"
 
 
-def test_cache_tokens_come_out_of_input_at_their_own_prices(cfg, tmp_path):
-    # input_tokens (1000) includes the 400 read from and the 100 written to the cache
-    llm, _, _ = run(cfg, tmp_path, [reply(OK, inp=1000, cached=400, cache_write=100, out=500)])
-    rec = llm.records[0]
-    assert rec.usage == Usage(input=500, cache_read=400, cache_write=100, output=500)
-    assert rec.cost_usd == pytest.approx((500 * 5.00 + 400 * 0.50 + 100 * 5.00 + 500 * 30.00) / 1e6)
-    assert llm.spent == pytest.approx(rec.cost_usd) and llm.usage == rec.usage
-    assert rec.ok and rec.stop_reason == "completed" and rec.model == cfg.model
-    assert logged(tmp_path)[0]["usage"] == {"input": 500, "cache_write": 100, "cache_read": 400, "output": 500}
-
-
-@pytest.mark.parametrize("missing, usage", [
-    ("input_tokens_details", Usage(input=1000, cache_read=0, cache_write=0, output=500)),
-    ("cached_tokens", Usage(input=900, cache_read=0, cache_write=100, output=500)),
-    ("cache_write_tokens", Usage(input=600, cache_read=400, cache_write=0, output=500)),
-])
-def test_missing_cache_counts_are_zero(cfg, tmp_path, missing, usage):
-    """The SDK reads a field missing from the reply as None. A missing cache count is 0, not a crash that loses
-    the billed attempt before it is logged."""
-    r = reply(OK, inp=1000, cached=400, cache_write=100)
-    if missing == "input_tokens_details":
-        r.usage.input_tokens_details = None
-    else:
-        setattr(r.usage.input_tokens_details, missing, None)
-    llm, _, out = run(cfg, tmp_path, [r])
-    assert out == BaselineOut(ideas=["x"]) and llm.records[0].usage == usage
-    assert logged(tmp_path)[0]["usage_known"] is True
-
-
-def test_refusal_then_success_counts_both(cfg, tmp_path):
-    llm, _, out = run(cfg, tmp_path, [reply("", refusal="I can't help with that."), reply(OK)])
-    assert out == BaselineOut(ideas=["x"])
-    assert llm.retries == 1 and [r.ok for r in llm.records] == [False, True]
-    first = llm.records[0]
-    assert first.stop_reason == "refusal" and first.error == "refusal: I can't help with that."
-    assert llm.spent == pytest.approx(2 * ONE_CALL)
+@pytest.mark.parametrize("result, error", [("Overloaded\nmore", "Overloaded"), ("x" * 400, "x" * 300)])
+def test_an_error_reply_is_retried_and_both_are_recorded(cfg, tmp_path, result, error):
+    llm, out = run(cfg, tmp_path, reply(1, is_error=True, result=result, structured_output=None), reply())
+    assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
+    assert [(r.ok, r.attempt) for r in llm.records] == [(False, 1), (True, 2)]
+    assert llm.records[0].error == error and llm.spent == pytest.approx(0.02)
     assert len(logged(tmp_path)) == 2
 
 
-@pytest.mark.parametrize("reason", ["max_output_tokens", "content_filter"])
-def test_incomplete_then_success_counts_both(cfg, tmp_path, reason):
-    # the text parses, so only the status makes the first response unusable
-    llm, _, out = run(cfg, tmp_path, [reply(OK, status="incomplete", reason=reason), reply(OK)])
-    assert out == BaselineOut(ideas=["x"])
-    assert llm.retries == 1 and [r.ok for r in llm.records] == [False, True]
-    assert llm.records[0].stop_reason == reason and llm.records[0].error == f"status=incomplete ({reason})"
-    assert llm.spent == pytest.approx(2 * ONE_CALL)
+@pytest.mark.parametrize("stdout, stderr", [("", "boom\nx"), ("boom\nx", "")])
+def test_output_that_is_not_json_is_recorded_with_unknown_usage(cfg, tmp_path, stdout, stderr):
+    llm, out = run(cfg, tmp_path, (1, stdout, stderr), reply())
+    assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
+    first = llm.records[0]
+    assert first.error == "exit 1: boom" and not first.ok
+    assert first.usage_known is False and first.cost_usd == 0 and first.usage == Usage()
+    assert [r["usage_known"] for r in logged(tmp_path)] == [False, True]
 
 
-def test_wrong_model_is_unusable(cfg, tmp_path):
-    llm, _, _ = run(cfg, tmp_path, [reply(OK, model="gpt-5.5"), reply(OK)])
-    assert llm.retries == 1 and [r.ok for r in llm.records] == [False, True]
-    assert llm.records[0].model == "gpt-5.5" and llm.records[0].error == "unexpected model gpt-5.5"
-    assert llm.spent == pytest.approx(2 * ONE_CALL)
+def test_missing_usage_is_unusable_and_missing_counts_are_zero(cfg, tmp_path):
+    llm, out = run(cfg, tmp_path, reply(usage=None), reply(usage={"input_tokens": 7, "output_tokens": 3}))
+    assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
+    first, second = llm.records
+    assert not first.ok and first.usage_known is False and first.error
+    assert second.ok and second.usage_known and second.usage == Usage(input=7, output=3)
 
 
-def test_missing_usage_is_recorded_and_unusable(cfg, tmp_path):
-    llm, _, _ = run(cfg, tmp_path, [reply(OK, usage=False), reply(OK)])
-    assert llm.retries == 1 and [r.ok for r in llm.records] == [False, True]
-    assert llm.records[0].error == "no usage reported" and llm.records[0].cost_usd == 0
-    assert [r["usage_known"] for r in logged(tmp_path)] == [False, True]  # its $0 is not a price
+def test_missing_structured_output_is_unusable(cfg, tmp_path):
+    llm, out = run(cfg, tmp_path, reply(structured_output=None), reply())
+    assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
+    first = llm.records[0]
+    assert not first.ok and first.error == "no structured_output in the reply"
+    assert first.usage_known and first.cost_usd == 0.01
 
 
-def test_reply_without_usage_is_logged_before_the_call_fails(cfg, tmp_path):
-    """The real SDK reads a reply with no `usage` key as None; both attempts reach calls.jsonl before CallFailed."""
-    body = reply(OK).to_dict()
-    del body["usage"]
-    client = openai.AsyncOpenAI(api_key="test", max_retries=0, http_client=httpx2.AsyncClient(
-        transport=httpx2.MockTransport(lambda request: httpx2.Response(200, json=body))))
-    llm = LLM(cfg, tmp_path / "c.jsonl", client=client)
-    with pytest.raises(CallFailed, match="baseline: no usage reported"):
-        asyncio.run(llm.call("baseline", R, BaselineOut))
-    assert [(r["attempt"], r["ok"], r["usage_known"], r["cost_usd"]) for r in logged(tmp_path)] == [
-        (1, False, False, 0.0), (2, False, False, 0.0)]
+def test_timeout_is_recorded_and_retried(cfg, tmp_path):
+    llm, out = run(cfg, tmp_path, asyncio.TimeoutError(), reply())
+    assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
+    first = llm.records[0]
+    assert (first.ok, first.stop_reason, first.usage_known, first.cost_usd) == (False, "timeout", False, 0)
+    assert first.error == "no reply in 1800 s; the call was stopped and its usage is unknown"
+    assert [r["stop_reason"] for r in logged(tmp_path)] == ["timeout", "success"]
 
 
-def test_two_failures_raise(cfg, tmp_path):  # JSON that fails the schema, then validate() raising ValueError
+def test_two_failures_raise(cfg, tmp_path):  # output that fails the schema, then validate() raising ValueError
     def v(o):
         raise ValueError("empty")
 
-    with pytest.raises(CallFailed, match="baseline: ValueError: empty"):
-        run(cfg, tmp_path, [reply({"ideas": "not a list"}), reply({"ideas": []})], validate=v)
+    with pytest.raises(CallFailed, match="^baseline: "):
+        run(cfg, tmp_path, reply(structured_output={"ideas": "not a list"}), reply(structured_output={"ideas": []}),
+            validate=v)
     recs = logged(tmp_path)
-    assert [r["ok"] for r in recs] == [False, False] and [r["attempt"] for r in recs] == [1, 2]
-    assert recs[0]["error"].startswith("ValidationError:") and recs[1]["error"] == "ValueError: empty"
-    assert sum(r["cost_usd"] for r in recs) == pytest.approx(2 * ONE_CALL)
-
-
-def test_refusal_then_incomplete_raise(cfg, tmp_path):
-    with pytest.raises(CallFailed, match="status=incomplete"):
-        run(cfg, tmp_path, [reply("", refusal="no"), reply("{\"ideas\": [", status="incomplete",
-                                                              reason="max_output_tokens")])
-    recs = logged(tmp_path)
-    assert [r["stop_reason"] for r in recs] == ["refusal", "max_output_tokens"] and not any(r["ok"] for r in recs)
-    assert sum(r["cost_usd"] for r in recs) == pytest.approx(2 * ONE_CALL)
+    assert [(r["ok"], r["attempt"]) for r in recs] == [(False, 1), (False, 2)]
+    assert "ideas: expected array" in recs[0]["error"] and recs[1]["error"] == "ValueError: empty"
+    assert sum(r["cost_usd"] for r in recs) == pytest.approx(0.02)
 
 
 def test_validate_bug_propagates_but_is_recorded(cfg, tmp_path):
     def v(o):
         raise KeyError("bug")
 
-    client = FakeClient([reply(OK)])
-    llm = LLM(cfg, tmp_path / "c.jsonl", client=client)
     with pytest.raises(KeyError):
-        asyncio.run(llm.call("baseline", R, BaselineOut, validate=v))
-    assert len(llm.records) == 1 and not llm.records[0].ok and llm.records[0].error == "KeyError: 'bug'"
-    assert llm.spent == pytest.approx(ONE_CALL)
-    assert len(logged(tmp_path)) == 1
+        run(cfg, tmp_path, reply(), validate=v)
+    assert [(r["ok"], r["error"], r["cost_usd"]) for r in logged(tmp_path)] == [(False, "KeyError: 'bug'", 0.01)]
 
 
-def test_default_client_retries_transport_errors(cfg, tmp_path, monkeypatch):
-    made = []
-    monkeypatch.setattr(openai, "AsyncOpenAI", lambda **kw: made.append(kw) or "client")
-    assert LLM(cfg, tmp_path / "c.jsonl").client == "client"
-    assert made == [{"max_retries": 6}]
+def test_calls_run_at_most_six_at_a_time(cfg, tmp_path):
+    now = peak = 0
+
+    async def runner(argv, stdin, env, cwd, timeout):
+        nonlocal now, peak
+        now += 1
+        peak = max(peak, now)
+        await asyncio.sleep(0.01)
+        now -= 1
+        return reply()
+
+    async def main():  # the LLM, and so its semaphore, is made inside the running loop, as ideate makes it
+        llm = make(cfg, tmp_path, runner)
+        return await asyncio.gather(*[llm.call("mutate", R, BaselineOut) for _ in range(10)])
+
+    assert len(asyncio.run(main())) == 10 and peak == 6
 
 
-def test_real_sdk_sends_the_request_and_parses_the_reply(cfg, tmp_path):
-    """The real AsyncOpenAI over a mock transport: the SDK accepts every argument, and its parsed reply works."""
-    sent = []
+def test_summary(cfg, tmp_path):
+    async def two():
+        llm = make(cfg, tmp_path, Runner(reply(), reply()))
+        await llm.call("baseline", R, BaselineOut)
+        await llm.call("baseline", R, BaselineOut)
+        return llm
 
-    def handler(request):
-        sent.append(request)
-        return httpx2.Response(200, json=reply(OK, cached=400, cache_write=100).to_dict())
-
-    client = openai.AsyncOpenAI(api_key="test", max_retries=0,
-                                http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(handler)))
-    llm = LLM(cfg, tmp_path / "c.jsonl", client=client)
-    assert asyncio.run(llm.call("baseline", R, BaselineOut)) == BaselineOut(ideas=["x"])
-    (req,) = sent
-    assert req.method == "POST" and req.url.path == "/v1/responses"
-    assert req.extensions["timeout"]["read"] is None and req.extensions["timeout"]["connect"] == 5.0
-    assert json.loads(req.content) == {
-        "model": cfg.model, "instructions": R.system, "input": R.user, "reasoning": {"effort": "high"},
-        "max_output_tokens": 64000, "text": {"format": text_format(BaselineOut)}, "store": False,
-    }
-    assert llm.records[0].ok and llm.records[0].usage == Usage(input=500, cache_read=400, cache_write=100, output=500)
-
-
-def test_timeout_is_recorded_and_not_resent_by_the_sdk(cfg, tmp_path, monkeypatch):
-    """A request with no reply by the deadline may still be billed. The real SDK, even at max_retries=6, sends it
-    once per attempt; each timed-out attempt is logged, and the second ends the call.
-
-    The SDK must get no read timeout of its own: with one, even the deadline's 1800 s, it could time out first and
-    re-send the request unrecorded. The deadline is shortened here, so that is checked on what the SDK sent."""
-    monkeypatch.setattr(llm_module, "DEADLINE_S", 0.05)
-    sent = []
-
-    async def hang(request):
-        sent.append(request)
-        await asyncio.sleep(60)
-
-    client = openai.AsyncOpenAI(api_key="test", max_retries=6,
-                                http_client=httpx2.AsyncClient(transport=httpx2.MockTransport(hang)))
-    llm = LLM(cfg, tmp_path / "c.jsonl", client=client)
-    with pytest.raises(CallFailed, match="baseline: no reply in 0.05 s; it may still be billed"):
-        asyncio.run(llm.call("baseline", R, BaselineOut))
-    assert len(sent) == 2 and llm.retries == 1
-    assert [(r.extensions["timeout"]["read"], r.extensions["timeout"]["connect"]) for r in sent] == [(None, 5.0)] * 2
-    recs = logged(tmp_path)
-    assert [(r["attempt"], r["ok"], r["stop_reason"], r["model"], r["usage_known"]) for r in recs] == [
-        (1, False, "timeout", cfg.model, False), (2, False, "timeout", cfg.model, False)]
+    llm = asyncio.run(two())
+    assert llm.summary() == summary(llm.records) == "2 calls, 330 tokens, about $0.02 at API prices"
+    big = CallRecord(role="judge", prompt_hash="h", model="m", usage=Usage(input=1_234_567), cost_usd=1.234,
+                     elapsed_s=0.0, stop_reason="success", attempt=1, ok=True)
+    assert summary([big]) == "1 calls, 1,234,567 tokens, about $1.23 at API prices"
 
 
 def test_gather_all_logs_every_sibling_before_a_failure_ends_the_run(cfg, tmp_path):
     """One call in a wave fails at once while its siblings are still in flight. They are billed too, so they must
     reach calls.jsonl before the failure ends the run; a plain asyncio.gather would let asyncio.run cancel them."""
 
-    class Client(FakeClient):
-        async def create(self, **kwargs):
-            if kwargs["input"] == "bad":
-                return reply("", refusal="no")
-            await asyncio.sleep(0.01)
-            return reply(OK)
+    async def runner(argv, stdin, env, cwd, timeout):
+        if stdin == "bad":
+            return reply(1, is_error=True, result="no", structured_output=None)
+        await asyncio.sleep(0.01)
+        return reply()
 
-    llm = LLM(cfg, tmp_path / "c.jsonl", client=Client([]))
-    wave = [llm.call("mutate", Rendered("sys", u, "h"), BaselineOut) for u in ("ok", "bad", "ok")]
-    with pytest.raises(CallFailed, match="mutate: refusal: no"):
-        asyncio.run(gather_all(wave))
+    async def wave():
+        llm = make(cfg, tmp_path, runner)
+        await gather_all([llm.call("mutate", Rendered("sys", u, "h"), BaselineOut) for u in ("ok", "bad", "ok")])
+
+    with pytest.raises(CallFailed, match="mutate: no"):
+        asyncio.run(wave())
     assert sorted(r["ok"] for r in logged(tmp_path)) == [False, False, True, True]

@@ -1,24 +1,29 @@
 """Structured output schemas and response validators."""
+from __future__ import annotations
 
-from pydantic import BaseModel
+from dataclasses import dataclass
 
 
-class BaselineOut(BaseModel):
+@dataclass
+class BaselineOut:
     ideas: list[str]
 
 
-class NewCandidate(BaseModel):
+@dataclass
+class NewCandidate:
     title: str
     description: str
     first_test: str
     parent_ids: list[str]
 
 
-class MutateOut(BaseModel):
+@dataclass
+class MutateOut:
     candidates: list[NewCandidate]
 
 
-class ScoreOut(BaseModel):
+@dataclass
+class ScoreOut:
     id: str
     U: int
     F: int
@@ -30,7 +35,8 @@ class ScoreOut(BaseModel):
     reason: str
 
 
-class JudgeOut(BaseModel):
+@dataclass
+class JudgeOut:
     criteria: list[str]
     scores: list[ScoreOut]
     steering: list[str]

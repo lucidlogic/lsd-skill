@@ -7,11 +7,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 WRAPPER = ROOT / "bin" / "lsd-ideas"
-BRIEF = ROOT / "tests" / "fixtures" / "garden-club.json"
 
 
 def run(tmp_path, args, wrapper=WRAPPER, path=None):
-    env = {k: v for k, v in os.environ.items() if k != "OPENAI_API_KEY"}
+    env = dict(os.environ)
     # keep uv's cache usable while HOME moves, so nothing is re-downloaded
     cache = subprocess.run(["uv", "cache", "dir"], capture_output=True, text=True).stdout.strip()
     env.update(HOME=str(tmp_path / "home"), LSD_HOME=str(tmp_path / "home dir"), UV_CACHE_DIR=cache)
@@ -40,18 +39,12 @@ def test_runs_from_a_path_with_spaces(tmp_path):
     assert "0.1.0" in r.stdout
 
 
-def test_without_any_key_exits_2(tmp_path):
-    r = run(tmp_path, ["ideate", str(BRIEF)])
-    assert r.returncode == 2
-    assert "OPENAI_API_KEY" in r.stderr
-
-
 def fake_uv(tmp_path):
     """A `uv` that prints what the wrapper hands it, so no venv is built."""
     bin_dir = tmp_path / "fakebin"
     bin_dir.mkdir(exist_ok=True)
     uv = bin_dir / "uv"
-    uv.write_text('#!/bin/sh\necho "$UV_PROJECT_ENVIRONMENT|$LSD_HOME"\n')
+    uv.write_text('#!/bin/sh\necho "$UV_PROJECT_ENVIRONMENT|$LSD_HOME"\n', encoding="utf-8")
     uv.chmod(0o755)
     return bin_dir
 
