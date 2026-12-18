@@ -95,6 +95,12 @@ def test_an_error_reply_is_retried_and_both_are_recorded(cfg, tmp_path, result, 
     assert len(logged(tmp_path)) == 2
 
 
+def test_an_error_reply_with_no_result_names_its_subtype(cfg, tmp_path):
+    llm, _ = run(cfg, tmp_path, reply(1, is_error=True, result="", subtype="error_max_turns",
+                                      structured_output=None), reply())
+    assert llm.records[0].error == "Claude Code reported an error (error_max_turns)"
+
+
 @pytest.mark.parametrize("stdout, stderr", [("", "boom\nx"), ("boom\nx", "")])
 def test_output_that_is_not_json_is_recorded_with_unknown_usage(cfg, tmp_path, stdout, stderr):
     llm, out = run(cfg, tmp_path, (1, stdout, stderr), reply())

@@ -3,6 +3,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import subprocess
 import time
 
 import pytest
@@ -155,6 +156,16 @@ def test_signed_out_is_refused(fake_claude):
     with pytest.raises(NotSignedIn) as e:
         login(str(fake_claude.path), os.environ)
     assert str(e.value) == "Claude Code is not signed in: run /login, then try again"
+
+
+def test_a_hung_status_check_is_refused(monkeypatch):
+    def hang(*args, **kwargs):
+        raise subprocess.TimeoutExpired("claude", 60)
+
+    monkeypatch.setattr(subprocess, "run", hang)
+    with pytest.raises(NotSignedIn) as e:
+        login("claude", {})
+    assert str(e.value) == ("can't read Claude Code's sign-in status (claude auth status): timed out after 60 s")
 
 
 def test_unreadable_status_is_refused(fake_claude):

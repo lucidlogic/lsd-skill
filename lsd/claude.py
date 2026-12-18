@@ -94,8 +94,11 @@ class Login:
 
 
 def login(claude: str, env: Mapping[str, str]) -> Login:
-    proc = subprocess.run([claude, "auth", "status", "--json"], env=dict(env), timeout=60,
-                          stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    try:
+        proc = subprocess.run([claude, "auth", "status", "--json"], env=dict(env), timeout=60,
+                              stdin=subprocess.DEVNULL, stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    except subprocess.TimeoutExpired:
+        raise NotSignedIn("can't read Claude Code's sign-in status (claude auth status): timed out after 60 s")
     text = proc.stdout.decode("utf-8", "replace")
     try:
         info = json.loads(text)

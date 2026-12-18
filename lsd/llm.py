@@ -83,7 +83,8 @@ def _read(reply: dict, rec: CallRecord, schema: type[T], validate: Callable[[T],
     rec.model = ",".join(reply.get("modelUsage") or {})
     rec.stop_reason = str(reply.get("subtype") or "")
     if reply.get("is_error"):
-        rec.error = _first_line(str(reply.get("result") or ""))[:300]
+        rec.error = (_first_line(str(reply.get("result") or ""))[:300]
+                     or f"Claude Code reported an error ({rec.stop_reason})")
     elif not rec.usage_known:
         rec.error = "no usage in the reply"
     elif reply.get("structured_output") is None:

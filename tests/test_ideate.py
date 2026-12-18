@@ -185,7 +185,7 @@ def test_ideate_command_exits_1_when_no_candidate_passes_the_gate(tmp_path, monk
     gate = [False] * len(BRIEF.must_achieve)
     cli_env(tmp_path, monkeypatch, lambda cfg: rejudged(cfg, must_achieve=gate))
     assert main(["ideate", str(BRIEF_PATH)]) == 1
-    assert capsys.readouterr().out == (f"garden-club: no candidate passed the finalist gate; used {FULL_RUN};"
+    assert capsys.readouterr().out.split("\n", 2)[2] == (f"garden-club: no candidate passed the finalist gate; used {FULL_RUN};"
                                        f" logs in {tmp_path / 'home' / 'ideas' / 'garden-club' / '1'}\n")
 
 
@@ -256,8 +256,50 @@ def test_sigterm_takes_the_interrupted_path(tmp_path):
     env = {**os.environ, "LSD_HOME": str(tmp_path / "home")}  # the fake claude is first on its PATH
     p = subprocess.Popen([sys.executable, "-c", script], env=env, cwd=ROOT, stdout=subprocess.PIPE,
                          stderr=subprocess.PIPE, encoding="utf-8")
-    assert p.stdout.readline().strip() == "ready"
+    assert [p.stdout.readline().strip() for _ in range(3)][-1] == "ready"  # after the two check lines
     p.send_signal(signal.SIGTERM)
     out, err = p.communicate(timeout=30)
     assert "garden-club: interrupted; used 0 calls, 0 tokens, about $0.00 at API prices; logs in " in out
     assert "KeyboardInterrupt" in err and p.returncode != 0
+
+
+NOT_SIGNED_IN = "Claude Code is not signed in: run /login, then try again\n"
+
+
+def test_check_on_a_plan(monkeypatch, capsys):
+    monkeypatch.setenv("LSD_MODEL", "claude-x")
+    assert main(["check"]) == 0
+    assert capsys.readouterr().out == "billing: plan (pro)\nmodel: claude-x\n"
+
+
+def test_check_with_an_api_key(fake_claude, capsys):
+    fake_claude.set(auth='{"loggedIn": true, "authMethod": "api_key"}')
+    assert main(["check"]) == 0
+    assert capsys.readouterr().out == "billing: per-token (api_key)\nmodel: Claude Code's default\n"
+
+
+def test_check_refuses_when_signed_out(fake_claude, capsys):
+    fake_claude.set(auth='{"loggedIn": false}')
+    with pytest.raises(SystemExit) as e:
+        main(["check"])
+    assert e.value.code == 2
+    assert capsys.readouterr().err == NOT_SIGNED_IN
+
+
+def test_check_refuses_without_claude(monkeypatch, capsys):
+    monkeypatch.setenv("PATH", "/nonexistent")
+    with pytest.raises(SystemExit) as e:
+        main(["check"])
+    assert e.value.code == 2
+    assert capsys.readouterr().err == "can't find the claude command on PATH; lsd runs its loop through Claude Code\n"
+
+
+def test_ideate_refuses_before_any_call_when_signed_out(tmp_path, monkeypatch, fake_claude, capsys):
+    cli_env(tmp_path, monkeypatch)
+    fake_claude.set(auth='{"loggedIn": false}')
+    with pytest.raises(SystemExit) as e:
+        main(["ideate", str(BRIEF_PATH)])
+    assert e.value.code == 2
+    assert capsys.readouterr().err == NOT_SIGNED_IN
+    assert fake_claude.calls() == []
+    assert not (tmp_path / "home" / "ideas" / "garden-club").exists()
