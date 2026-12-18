@@ -29,7 +29,7 @@ Briefs and runs live under `~/.lsd/ideas/<name>/` (set `LSD_HOME` to use another
 
 ## Privacy
 
-The brief and the loop's prompts go to your model provider through your own Claude Code, under your existing terms with it. There is no telemetry.
+The skill runs a small Python program from the plugin folder through `sh`, and it writes each run under `~/.lsd` (or `LSD_HOME`). A run makes about 30 `claude -p` calls through your own Claude Code, which send the brief and the loop's prompts to your model provider under your existing terms with it. Nothing else is fetched, and there is no telemetry.
 
 ## Upgrading from 0.1
 

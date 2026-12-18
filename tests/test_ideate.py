@@ -173,7 +173,7 @@ def test_refuses_an_unwritable_home(tmp_path, monkeypatch, capsys):
 def test_version(capsys):
     with pytest.raises(SystemExit) as e:
         main(["--version"])
-    assert e.value.code == 0 and capsys.readouterr().out.strip() == "lsd-ideas 0.2.0"
+    assert e.value.code == 0 and capsys.readouterr().out.strip() == "lsd-ideas 0.2.1"
 
 
 def test_ideate_command_exits_1_when_c_stops_early(tmp_path, monkeypatch):

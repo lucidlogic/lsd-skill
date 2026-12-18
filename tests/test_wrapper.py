@@ -4,6 +4,7 @@ import json
 import os
 import re
 import shutil
+import struct
 import subprocess
 import sys
 from pathlib import Path
@@ -12,7 +13,7 @@ from lsd import __version__
 from lsd.ideate import home
 
 ROOT = Path(__file__).resolve().parent.parent
-WRAPPER = ROOT / "bin" / "lsd-ideas"
+WRAPPER = ROOT / "scripts" / "lsd-ideas"
 NO_PYTHON = "lsd needs python3 3.9 or newer (on macOS: xcode-select --install)\n"
 
 
@@ -21,7 +22,7 @@ def run(tmp_path, args, wrapper=WRAPPER, path=None, cwd=None, **env_extra):
     env.update(HOME=str(tmp_path / "home"), LSD_HOME=str(tmp_path / "home dir"))
     env["PATH"] = path or f"{os.path.dirname(sys.executable)}:/usr/bin:/bin"
     env.update(env_extra)
-    return subprocess.run([str(wrapper), *args], env=env, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
+    return subprocess.run(["/bin/sh", str(wrapper), *args], env=env, cwd=cwd, capture_output=True, text=True, encoding="utf-8")
 
 
 def test_without_python3_exits_2(tmp_path):
@@ -47,9 +48,9 @@ def test_runs_from_a_path_with_spaces(tmp_path):
         if (ROOT / f).exists():
             (dest / f).parent.mkdir(parents=True, exist_ok=True)
             shutil.copy2(ROOT / f, dest / f)
-    r = run(tmp_path, ["--version"], wrapper=dest / "bin" / "lsd-ideas")
+    r = run(tmp_path, ["--version"], wrapper=dest / "scripts" / "lsd-ideas")
     assert r.returncode == 0, r.stderr
-    assert r.stdout == "lsd-ideas 0.2.0\n"
+    assert r.stdout == "lsd-ideas 0.2.1\n"
 
 
 def test_ignores_python_files_in_the_current_folder(tmp_path):
@@ -58,14 +59,14 @@ def test_ignores_python_files_in_the_current_folder(tmp_path):
     (cwd / "json.py").write_text("raise RuntimeError('picked up json.py')\n", encoding="utf-8")
     r = run(tmp_path, ["--version"], cwd=cwd, PYTHONPATH=str(cwd))
     assert r.returncode == 0, r.stderr
-    assert r.stdout == "lsd-ideas 0.2.0\n"
+    assert r.stdout == "lsd-ideas 0.2.1\n"
 
 
 def test_versions_agree():
     pyproject = (ROOT / "pyproject.toml").read_text(encoding="utf-8")
     declared = re.search(r'^version = "([^"]+)"', pyproject, re.M).group(1)
     plugin = json.loads((ROOT / ".claude-plugin" / "plugin.json").read_text(encoding="utf-8"))["version"]
-    assert declared == plugin == __version__ == "0.2.0"
+    assert declared == plugin == __version__ == "0.2.1"
 
 
 def test_home(tmp_path, monkeypatch):
@@ -77,3 +78,14 @@ def test_home(tmp_path, monkeypatch):
     assert home() == tmp_path / "rel dir"
     monkeypatch.setenv("LSD_HOME", "")
     assert home() == tmp_path / "h" / ".lsd"
+
+
+def test_directory_layout_and_skill_commands():
+    assert not (ROOT / "bin").exists()
+    assert (ROOT / "scripts" / "lsd-ideas").is_file()
+    png = (ROOT / ".claude-plugin" / "icon.png").read_bytes()
+    width, height = struct.unpack(">II", png[16:24])
+    assert png[:8] == b"\x89PNG\r\n\x1a\n" and width == height and 512 <= width <= 2048
+    skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
+    full = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas"'
+    assert skill.count("lsd-ideas") == skill.count(full) >= 2  # every mention runs it by full path
