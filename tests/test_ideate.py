@@ -20,7 +20,7 @@ from lsd.shape import from_json
 from tests.fakes import BRIEF, BRIEF_PATH, fake_factory, fake_llm
 
 ROOT = Path(__file__).resolve().parent.parent
-FULL_RUN = "29 calls, 0 tokens, about $1.65 at API prices"  # baseline, 24 mutates, 4 judges at the fake's costs
+FULL_RUN = "29 calls, 0 tokens, about $1.65 at API prices; on a Claude plan this counts against your usage"  # baseline, 24 mutates, 4 judges at the fake's costs
 
 
 def stopping_factory(cfg):
@@ -108,7 +108,7 @@ def test_ideate_reports_a_run_that_stopped_early(cfg, tmp_path, capsys):
     final = asyncio.run(ideate(path, tmp_path, cfg, stopping_factory(cfg)))
     assert final is None
     assert capsys.readouterr().out == (  # baseline, 6 mutates and the judge
-        "garden-club: stopped early (judge: ValueError: refusal); used 8 calls, 0 tokens, about $0.45 at API prices;"
+        "garden-club: stopped early (judge: ValueError: refusal); used 8 calls, 0 tokens, about $0.45 at API prices; on a Claude plan this counts against your usage;"
         f" logs in {tmp_path / 'ideas' / 'garden-club' / '1'}\n")
 
 
@@ -131,7 +131,7 @@ def test_ideate_prints_the_usage_and_folder_before_reraising(cfg, tmp_path, caps
         asyncio.run(ideate(put_brief(tmp_path), tmp_path, cfg, raising_factory(cfg, role, error)))
     out = capsys.readouterr().out
     folder = tmp_path / "ideas" / "garden-club" / "1"
-    assert out == f"garden-club: {reason}; used {used} at API prices; logs in {folder}\n"
+    assert out == f"garden-club: {reason}; used {used} at API prices; on a Claude plan this counts against your usage; logs in {folder}\n"
 
 
 def cli_env(tmp_path, monkeypatch, factory=None):
@@ -259,7 +259,7 @@ def test_sigterm_takes_the_interrupted_path(tmp_path):
     assert [p.stdout.readline().strip() for _ in range(3)][-1] == "ready"  # after the two check lines
     p.send_signal(signal.SIGTERM)
     out, err = p.communicate(timeout=30)
-    assert "garden-club: interrupted; used 0 calls, 0 tokens, about $0.00 at API prices; logs in " in out
+    assert "garden-club: interrupted; used 0 calls, 0 tokens, about $0.00 at API prices; on a Claude plan this counts against your usage; logs in " in out
     assert "KeyboardInterrupt" in err and p.returncode != 0
 
 

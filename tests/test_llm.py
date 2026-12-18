@@ -111,6 +111,11 @@ def test_output_that_is_not_json_is_recorded_with_unknown_usage(cfg, tmp_path, s
     assert [r["usage_known"] for r in logged(tmp_path)] == [False, True]
 
 
+def test_quoted_non_json_output_is_capped_at_300_characters(cfg, tmp_path):
+    llm, _ = run(cfg, tmp_path, (1, "y" * 400, ""), reply())
+    assert llm.records[0].error == "exit 1: " + "y" * 300
+
+
 def test_missing_usage_is_unusable_and_missing_counts_are_zero(cfg, tmp_path):
     llm, out = run(cfg, tmp_path, reply(usage=None), reply(usage={"input_tokens": 7, "output_tokens": 3}))
     assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
@@ -119,11 +124,15 @@ def test_missing_usage_is_unusable_and_missing_counts_are_zero(cfg, tmp_path):
     assert second.ok and second.usage_known and second.usage == Usage(input=7, output=3)
 
 
-def test_missing_structured_output_is_unusable(cfg, tmp_path):
-    llm, out = run(cfg, tmp_path, reply(structured_output=None), reply())
+@pytest.mark.parametrize("result, error", [
+    ("Refused\nmore", "no structured_output in the reply: Refused"),
+    ("", "no structured_output in the reply"),
+])
+def test_missing_structured_output_is_unusable(cfg, tmp_path, result, error):
+    llm, out = run(cfg, tmp_path, reply(structured_output=None, result=result), reply())
     assert out == BaselineOut(ideas=["x"]) and llm.retries == 1
     first = llm.records[0]
-    assert not first.ok and first.error == "no structured_output in the reply"
+    assert not first.ok and first.error == error
     assert first.usage_known and first.cost_usd == 0.01
 
 
@@ -184,10 +193,10 @@ def test_summary(cfg, tmp_path):
         return llm
 
     llm = asyncio.run(two())
-    assert llm.summary() == summary(llm.records) == "2 calls, 330 tokens, about $0.02 at API prices"
+    assert llm.summary() == summary(llm.records) == "2 calls, 330 tokens, about $0.02 at API prices; on a Claude plan this counts against your usage"
     big = CallRecord(role="judge", prompt_hash="h", model="m", usage=Usage(input=1_234_567), cost_usd=1.234,
                      elapsed_s=0.0, stop_reason="success", attempt=1, ok=True)
-    assert summary([big]) == "1 calls, 1,234,567 tokens, about $1.23 at API prices"
+    assert summary([big]) == "1 calls, 1,234,567 tokens, about $1.23 at API prices; on a Claude plan this counts against your usage"
 
 
 def test_gather_all_logs_every_sibling_before_a_failure_ends_the_run(cfg, tmp_path):

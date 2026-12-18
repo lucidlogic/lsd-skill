@@ -63,7 +63,7 @@ class CallRecord:
 def summary(records: list[CallRecord]) -> str:
     tokens = sum(r.usage.total for r in records)
     cost = sum(r.cost_usd for r in records)
-    return f"{len(records)} calls, {tokens:,} tokens, about ${cost:.2f} at API prices"
+    return f"{len(records)} calls, {tokens:,} tokens, about ${cost:.2f} at API prices; on a Claude plan this counts against your usage"
 
 
 def _first_line(text: str) -> str:
@@ -88,7 +88,8 @@ def _read(reply: dict, rec: CallRecord, schema: type[T], validate: Callable[[T],
     elif not rec.usage_known:
         rec.error = "no usage in the reply"
     elif reply.get("structured_output") is None:
-        rec.error = "no structured_output in the reply"
+        said = _first_line(str(reply.get("result") or ""))[:300]
+        rec.error = "no structured_output in the reply" + (f": {said}" if said else "")
     else:
         try:
             result = from_json(schema, reply["structured_output"])
@@ -158,7 +159,7 @@ class LLM:
                     if not isinstance(reply, dict):
                         raise ValueError
                 except ValueError:
-                    rec.error = f"exit {code}: {_first_line(err) or _first_line(out)}"
+                    rec.error = f"exit {code}: {(_first_line(err) or _first_line(out))[:300]}"
                 else:
                     result, crash = _read(reply, rec, schema, validate)
             rec.elapsed_s = time.monotonic() - start

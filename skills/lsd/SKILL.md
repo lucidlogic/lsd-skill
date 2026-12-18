@@ -33,10 +33,10 @@ other field they leave unanswered stays empty, and the prompts then read "none s
 Write `~/.lsd/ideas/<name>/brief.json` (`$LSD_HOME/ideas/<name>/brief.json` when `LSD_HOME` is set), where
 `<name>` is a short lowercase slug such as `retainer-clients`. Show the person the brief in a few lines. Then run
 `LSD_MODEL=<your exact model ID> lsd-ideas check`, putting your own exact model ID in place of
-`<your exact model ID>`. Its `billing:` line says what to ask:
+`<your exact model ID>`. If it exits 2, use the exit table in step 3. Its `billing:` line says what to ask:
 
 - `billing: plan (...)`: the run takes about ⟨minutes⟩ minutes and ⟨tokens⟩ tokens, counted against the plan's usage
-  limits. Pro has the tightest limits, and a run can reach them.
+  limits. Pro has the tightest limits, and a run can reach them. With extra usage turned on, usage past the limit is billed.
 - `billing: per-token (...)`: the run is billed in real money, about $⟨api-dollars⟩.
 
 Run once they have said yes to that; a yes given earlier in the conversation counts.
@@ -53,7 +53,7 @@ Run once they have said yes to that; a yes given earlier in the conversation cou
   "soft_avoidances": [],
   "context": "",
   "front_runner": "",
-  "tried": [{"idea": "", "reason": ""}],
+  "tried": [],
   "reference_unique": "",
   "reference_generic": "",
   "seeds": []
@@ -61,7 +61,7 @@ Run once they have said yes to that; a yes given earlier in the conversation cou
 ```
 
 `id` is required and must equal the folder name (`^[a-z0-9][a-z0-9-]{0,47}$`). `must_achieve` holds 1 to 3
-outcomes. `tried` is a list of `{idea, reason}`: set aside, and why. Leave an unanswered list empty and a string `""`.
+outcomes. `tried` is a list of entries `{"idea": ..., "reason": ...}`: set aside, and why. Leave an unanswered list empty and a string `""`.
 
 ## 3. Run
 
@@ -71,17 +71,17 @@ outlasts the 10-minute foreground limit. Wait for the completion notification.
 | Exit | Meaning | Next |
 |---|---|---|
 | 0 | Done | Present (step 4) |
-| 1 | Ended without ideas: an unusable reply, a Claude Code error such as a usage limit, or no candidate passed the finalist gate | Report the reason (for a usage limit, Claude's reset time), the usage and the folder it printed; a rerun uses more of their Claude usage, so ask first |
-| 2, brief | The brief is missing, unreadable, not valid JSON, or has an invalid field; nothing used | Fix what it names and rerun |
+| 1 | Ended without ideas: an unusable reply, a Claude Code error such as a usage limit, or no candidate passed the finalist gate | Report the reason (for a usage limit, Claude's reset time), the usage and the folder it printed (on `billing: plan`, the dollar figure is only the API-price equivalent: the run used plan usage, not money); a rerun uses more of their Claude usage, so ask first |
+| 2, `can't use it as a brief` | The brief is missing, unreadable, not valid JSON, or has an invalid field; nothing used | Fix what it names and rerun |
 | 2, `can't find the claude command` | lsd needs Claude Code's `claude` command on PATH | Tell them to run Claude Code in a terminal (an IDE extension may not put `claude` on PATH) |
 | 2, `not signed in` | Claude Code is not signed in | Tell them to run `/login`, then rerun |
 | 2, `can't read Claude Code's sign-in status` | `claude auth status` failed | Report the first output line it quotes; have them run `claude auth status` (or `/login`), then rerun |
 | 2, python3 | `lsd needs python3 3.9 or newer` | On macOS, `xcode-select --install`; otherwise install Python 3.9+ |
 | 2, `can't write runs there` | lsd can't write its runs folder; nothing used | Tell them to set `LSD_HOME` to a folder they can write to, exported before starting Claude Code, and restart it |
-| 130 | Interrupted by Ctrl-C or stopped | Report the usage and folder it printed |
+| 130 | Interrupted by Ctrl-C or stopped | Report the usage (on `billing: plan`, the dollars are only the API-price equivalent) and folder it printed |
 
 ## 4. Present
 
 Read the `final.md` path the run printed (`$LSD_HOME/ideas/<name>/<n>/final.md`). For each idea give its title, the
 idea in 2 to 3 plain sentences in the person's own terms, and its smallest test. End with the time, calls and usage from
-the run's last line, and the path to the full text.
+the run's last line, and the path to the full text. When `check` said `billing: plan`, say the dollar figure is only the API-price equivalent: the run used plan usage, not money.

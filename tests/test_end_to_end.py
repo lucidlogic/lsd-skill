@@ -34,7 +34,9 @@ def model_calls(fake_claude):
     return [c for c in fake_claude.calls() if "-p" in c["argv"]]
 
 
-def test_a_run_goes_end_to_end_through_claude(brief, tmp_path, fake_claude, capsys):
+def test_a_run_goes_end_to_end_through_claude(brief, tmp_path, fake_claude, capsys, monkeypatch):
+    monkeypatch.setenv("CLAUDE_CODE_EFFORT_LEVEL", "max")
+    monkeypatch.setenv("CLAUDE_CODE_FORCE_SESSION_PERSISTENCE", "1")
     assert main(["ideate", str(brief)]) == 0
     calls = model_calls(fake_claude)
     assert len(calls) == 29  # 1 baseline + 4 rounds of 6 mutates and 1 judge
@@ -42,13 +44,17 @@ def test_a_run_goes_end_to_end_through_claude(brief, tmp_path, fake_claude, caps
     for c in calls:
         assert c["argv"][c["argv"].index("--model") + 1] == "claude-x"
         assert Path(c["cwd"]).resolve() == run_dir
+        assert c["env"]["CLAUDE_CODE_DISABLE_CLAUDE_MDS"] == "1"
+        assert c["env"]["CLAUDE_CODE_DISABLE_AUTO_MEMORY"] == "1"
+        assert "CLAUDE_CODE_EFFORT_LEVEL" not in c["env"]
+        assert "CLAUDE_CODE_FORCE_SESSION_PERSISTENCE" not in c["env"]
     baseline = next(c for c in calls if c["role"] == "baseline")
     assert "Café — ✓" in baseline["argv"][baseline["argv"].index("--system-prompt") + 1]
     assert "idea ✓" in (run_dir / "final.md").read_text(encoding="utf-8")
     out = capsys.readouterr().out
     assert out.startswith("billing: plan (pro)\nmodel: claude-x\n")
     assert re.fullmatch(r"garden-club: 3 ideas in .+final\.md \(\d+ min, 29 calls, 4,640 tokens, "
-                        r"about \$0\.29 at API prices\)", out.splitlines()[-1])
+                        r"about \$0\.29 at API prices; on a Claude plan this counts against your usage\)", out.splitlines()[-1])
 
 
 def test_a_usage_limit_mid_run_exits_1_with_claudes_message(brief, fake_claude, capsys):

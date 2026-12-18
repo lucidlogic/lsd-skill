@@ -29,11 +29,11 @@ Briefs and runs live under `~/.lsd/ideas/<name>/` (set `LSD_HOME` to use another
 
 ## Privacy
 
-The brief and the loop's prompts go to Anthropic through your own Claude Code, under your existing Claude terms. There is no telemetry.
+The brief and the loop's prompts go to your model provider through your own Claude Code, under your existing terms with it. There is no telemetry.
 
 ## Upgrading from 0.1
 
-`~/.lsd/venv` is no longer used and can be deleted.
+`~/.lsd/venv` is no longer used and can be deleted. Briefs are now `brief.json`: rewrite an old `brief.yaml` as JSON, or ask /lsd to redo the brief.
 
 ## Source
 

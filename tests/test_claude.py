@@ -144,6 +144,18 @@ def test_login_on_a_plan(fake_claude):
     assert got.billing_line() == "billing: plan (pro)"
 
 
+def test_login_with_a_subscription_token_is_a_plan(fake_claude):
+    fake_claude.set(auth='{"loggedIn": true, "authMethod": "oauth_token", "subscriptionType": null}')
+    got = login(str(fake_claude.path), os.environ)
+    assert not got.per_token
+    assert got.billing_line() == "billing: plan (oauth_token)"
+
+
+def test_login_through_a_cloud_provider_is_per_token(fake_claude):
+    fake_claude.set(auth='{"loggedIn": true, "authMethod": "third_party", "apiProvider": "bedrock"}')
+    assert login(str(fake_claude.path), os.environ).billing_line() == "billing: per-token (third_party)"
+
+
 def test_login_with_an_api_key(fake_claude):
     fake_claude.set(auth='{"loggedIn": true, "authMethod": "api_key"}')
     got = login(str(fake_claude.path), os.environ)

@@ -85,7 +85,7 @@ class Login:
 
     @property
     def per_token(self) -> bool:
-        return self.method != "claude.ai"
+        return self.method not in ("claude.ai", "oauth_token")  # setup-token logins need a subscription
 
     def billing_line(self) -> str:
         if self.per_token:
@@ -110,4 +110,5 @@ def login(claude: str, env: Mapping[str, str]) -> Login:
                           % (lines[0] if lines else "no output"))
     if not info.get("loggedIn"):
         raise NotSignedIn("Claude Code is not signed in: run /login, then try again")
-    return Login(info.get("authMethod") or "unknown", info.get("subscriptionType") or "unknown")
+    method = info.get("authMethod") or "unknown"
+    return Login(method, info.get("subscriptionType") or method)
