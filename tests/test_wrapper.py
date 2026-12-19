@@ -89,3 +89,23 @@ def test_directory_layout_and_skill_commands():
     skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
     full = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas"'
     assert skill.count("lsd-ideas") == skill.count(full) >= 2  # every mention runs it by full path
+
+
+def test_readme_install_and_cost_match():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    plugin = market["plugins"][0]["name"]
+    assert "/plugin marketplace add lucidlogic/lsd-skill" in readme
+    assert f"/plugin install {plugin}@{market['name']}" in readme
+    skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
+    to = r"\s*(?:–|-|to)\s*"  # any spelling of a range, so a reworded copy still matches
+    pinned = {
+        rf"\d+{to}\d+ minutes": "5–7 minutes",
+        rf"[\d,.]+k?{to}[\d,.]+k? tokens": "220,000–320,000 tokens",
+        rf"\$\d+(?:\.\d+)?{to}\$?\d+(?:\.\d+)?": "$2.40–3.20",
+    }
+    for pattern, figure in pinned.items():
+        for text in (skill, readme):
+            found = re.findall(pattern, text)
+            assert found and set(found) == {figure}, found
+    assert "private research repo" not in readme

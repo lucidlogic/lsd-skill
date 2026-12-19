@@ -1,27 +1,46 @@
 # lsd
 
-A Claude Code skill that helps you decide something open. It interviews you, then runs a four-round loop on your own Claude Code that mutates and judges ideas, and gives you up to 3 ideas, each with its smallest test.
+**Claude's first ideas are everyone's first ideas. `/lsd` writes those down, then spends four rounds moving away from them.**
 
-## Install
+A Claude Code skill for a decision you haven't made yet. It interviews you, runs a mutate-and-judge loop on your own Claude Code (no API key needed), and gives you up to 3 ideas, each with the smallest test that would show it works.
 
 ```
 /plugin marketplace add lucidlogic/lsd-skill
 /plugin install lsd@lsd-skill
 ```
 
-Claude Code only: tested in the terminal; the VS Code and JetBrains extensions are best effort.
+Then type `/lsd` and describe your decision. (It shows as `/lsd:lsd` if another skill is named lsd.)
 
-## Needs
+## What a run looks like
 
-Claude Code, signed in, on macOS or Linux, and `python3` 3.9+ (on macOS it comes with the Xcode Command Line Tools, which git also uses). Nothing else to install.
+The brief, made up for testing: *get the first 1,000 copies of my self-published card game, a 30-minute co-op game about a night-shift bakery, into players' hands within six months, with 50 reviews from strangers. Under $5,000, no exclusive deals, at most 10 hours a week.*
 
-## Use
+| The obvious answers it listed first | The 3 ideas it came back with |
+|---|---|
+| Stock it in local game stores on consignment, with demo nights | **Sell it only on overnight ferries.** Groups of 2 to 4 sit in the lounge for 8 to 14 hours, and one retail listing can cover 4 to 8 routes. |
+| Post a designer diary and a giveaway on BoardGameGeek | **Never sell it on its own:** make it a tick-box add-on in specialty-coffee subscriptions, a product built around staying awake. |
+| Sell it from your own web store plus an Amazon listing | **Make it the weekly prize for pub-quiz companies.** It costs them less than the usual bar tab, and last week's winners earn a bonus point for reporting how their game went. |
 
-Type `/lsd` (it shows as `/lsd:lsd` if another skill is named lsd) and describe your decision.
+Every idea comes with its smallest test. The ferry one:
+
+> Email the onboard retail or buying manager at 4 overnight ferry operators. Offer one route a free lounge copy with a shift log plus 24 copies at wholesale on sale-or-return for 6 weeks. Success means one operator agrees, that route sells at least 20 copies, and the log has at least 15 handwritten entries from passengers.
+
+That run took 7 minutes and 29 calls on Claude Code, about $3 at API prices.
+
+## How it works
+
+1. **Interview.** `/lsd` asks what you're deciding, what success looks like, what's ruled out, your current favourite and what you've already tried. Your answers become a short brief.
+2. **The obvious list.** The first call writes down the answers a competent team would list first.
+3. **Four rounds.** Each round makes 12 new ideas with mutations such as *flip who pays*, *borrow a mechanism from an unrelated field*, *push a number to 100×*, *impose an absurd constraint*, *design it for one odd person* or *start from the worst idea and find the good one inside it*. A judge scores every idea on how far it sits from the obvious list, whether it meets your goals, and whether it's still good. The best 6 go on to the next round, at most 2 per mechanism, and the bar rises as the rounds go.
+4. **Finalists.** Up to 3 ideas come back, each with its smallest test.
 
 ## Cost and time
 
 About 5–7 minutes and 220,000–320,000 tokens per run (about $2.40–3.20 at API prices, measured on `claude-opus-5-5`; a cheaper model costs less, a pricier one more). On a Claude plan a run counts against your usage limits, and Pro's are the tightest. With an API key or cloud provider it is billed per token. Each run prints its calls, tokens and API-price figure.
+
+## Needs
+
+Claude Code, signed in, on macOS or Linux, and `python3` 3.9+ (on macOS it comes with the Xcode Command Line Tools, which git also uses). Nothing else to install. Tested in the terminal; the VS Code and JetBrains extensions are best effort.
 
 ## Where files go
 
@@ -33,8 +52,8 @@ The skill runs a small Python program from the plugin folder through `sh`, and i
 
 ## Upgrading from 0.1
 
-`~/.lsd/venv` is no longer used and can be deleted. Briefs are now `brief.json`: rewrite an old `brief.yaml` as JSON, or ask /lsd to redo the brief.
+`~/.lsd/venv` is no longer used and can be deleted. Briefs are now `brief.json`: rewrite an old `brief.yaml` as JSON, or ask `/lsd` to redo the brief.
 
-## Source
+## Licence
 
-Copied from a private research repo at 857b39d. MIT licence.
+MIT.
