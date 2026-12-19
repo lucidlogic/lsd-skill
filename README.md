@@ -2,7 +2,7 @@
 
 **Claude's first ideas are everyone's first ideas. `/lsd` writes those down, then spends four rounds moving away from them.**
 
-A Claude Code skill for a decision you haven't made yet. It interviews you, runs a mutate-and-judge loop on your own Claude Code (no API key), and gives you up to 3 ideas, each with the smallest test that would show it works.
+A Claude Code skill for a decision you haven't made yet. It interviews you, runs a mutate-and-judge loop on your own Claude Code (no API key needed), and gives you up to 3 ideas, each with the smallest test that would show it works.
 
 ```
 /plugin marketplace add lucidlogic/lsd-skill
@@ -17,9 +17,9 @@ The brief, made up for testing: *get the first 1,000 copies of my self-published
 
 | The obvious answers it listed first | The 3 ideas it came back with |
 |---|---|
-| Send review copies to YouTubers, podcasters and bloggers | **Sell it only on overnight ferries.** Groups of 2 to 4 sit in the lounge for 8 to 14 hours, and one retail listing can cover 4 to 8 routes. |
-| Demo tables at regional board-game conventions | **Never sell it on its own:** make it a tick-box add-on in specialty-coffee subscriptions, a product built around staying awake. |
-| A small preorder campaign on Gamefound or BackerKit | **Make it the weekly prize for pub-quiz companies.** It costs them less than the usual bar tab, and last week's winners earn a bonus point for reporting how their game went. |
+| Stock it in local game stores on consignment, with demo nights | **Sell it only on overnight ferries.** Groups of 2 to 4 sit in the lounge for 8 to 14 hours, and one retail listing can cover 4 to 8 routes. |
+| Post a designer diary and a giveaway on BoardGameGeek | **Never sell it on its own:** make it a tick-box add-on in specialty-coffee subscriptions, a product built around staying awake. |
+| Sell it from your own web store plus an Amazon listing | **Make it the weekly prize for pub-quiz companies.** It costs them less than the usual bar tab, and last week's winners earn a bonus point for reporting how their game went. |
 
 Every idea comes with its smallest test. The ferry one:
 

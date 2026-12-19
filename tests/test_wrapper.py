@@ -98,6 +98,13 @@ def test_readme_install_and_cost_match():
     assert "/plugin marketplace add lucidlogic/lsd-skill" in readme
     assert f"/plugin install {plugin}@{market['name']}" in readme
     skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
-    for figure in ("5–7 minutes", "220,000–320,000 tokens"):
-        assert figure in skill and figure in readme
+    pinned = {
+        r"\d+–\d+ minutes": "5–7 minutes",
+        r"[\d,]+–[\d,]+ tokens": "220,000–320,000 tokens",
+        r"\$\d+\.\d+–\d+\.\d+": "$2.40–3.20",
+    }
+    for pattern, figure in pinned.items():
+        for text in (skill, readme):
+            found = re.findall(pattern, text)
+            assert found and set(found) == {figure}, found
     assert "private research repo" not in readme
