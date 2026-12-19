@@ -89,3 +89,15 @@ def test_directory_layout_and_skill_commands():
     skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
     full = 'sh "${CLAUDE_PLUGIN_ROOT}/scripts/lsd-ideas"'
     assert skill.count("lsd-ideas") == skill.count(full) >= 2  # every mention runs it by full path
+
+
+def test_readme_install_and_cost_match():
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    market = json.loads((ROOT / ".claude-plugin" / "marketplace.json").read_text(encoding="utf-8"))
+    plugin = market["plugins"][0]["name"]
+    assert "/plugin marketplace add lucidlogic/lsd-skill" in readme
+    assert f"/plugin install {plugin}@{market['name']}" in readme
+    skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
+    for figure in ("5–7 minutes", "220,000–320,000 tokens"):
+        assert figure in skill and figure in readme
+    assert "private research repo" not in readme
