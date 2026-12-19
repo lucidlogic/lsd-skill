@@ -98,10 +98,11 @@ def test_readme_install_and_cost_match():
     assert "/plugin marketplace add lucidlogic/lsd-skill" in readme
     assert f"/plugin install {plugin}@{market['name']}" in readme
     skill = (ROOT / "skills" / "lsd" / "SKILL.md").read_text(encoding="utf-8")
+    to = r"\s*(?:–|-|to)\s*"  # any spelling of a range, so a reworded copy still matches
     pinned = {
-        r"\d+–\d+ minutes": "5–7 minutes",
-        r"[\d,]+–[\d,]+ tokens": "220,000–320,000 tokens",
-        r"\$\d+\.\d+–\d+\.\d+": "$2.40–3.20",
+        rf"\d+{to}\d+ minutes": "5–7 minutes",
+        rf"[\d,.]+k?{to}[\d,.]+k? tokens": "220,000–320,000 tokens",
+        rf"\$\d+(?:\.\d+)?{to}\$?\d+(?:\.\d+)?": "$2.40–3.20",
     }
     for pattern, figure in pinned.items():
         for text in (skill, readme):
