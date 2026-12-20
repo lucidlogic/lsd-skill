@@ -1,6 +1,6 @@
 # lsd
 
-**Make your agent trip.** Ask an agent for ideas and its first answers are the average of everything it has read. `/lsd` writes that average down, then spends four rounds tripping away from it, while a sober judge keeps only the ideas that still meet your goals.
+**Make your agent trip.** Ask an agent for ideas and its first answers are the average of everything it has read. `/lsd` makes it write that average down first, then spends four rounds tripping away from it, and a sober judge hands back only the ideas that still meet your goals.
 
 You get up to 3 ideas for a decision you haven't made yet, each with the smallest test that would show it works. It's a Claude Code skill and runs on your own Claude Code (no API key needed).
 
@@ -11,7 +11,7 @@ You get up to 3 ideas for a decision you haven't made yet, each with the smalles
 
 Then type `/lsd` and describe your decision. (It shows as `/lsd:lsd` if another skill is named lsd.)
 
-## Trip report
+## Trip report: an example run
 
 The brief, made up for testing: *get the first 1,000 copies of my self-published card game, a 30-minute co-op game about a night-shift bakery, into players' hands within six months, with 50 reviews from strangers. Under $5,000, no exclusive deals, at most 10 hours a week.*
 
@@ -27,18 +27,18 @@ Every idea comes with its smallest test. The ferry one:
 
 That run took 7 minutes and 29 calls on Claude Code, about $3 at API prices.
 
-## Set and setting
+## Set and setting: the interview
 
-The brief steers every round, so `/lsd` interviews you first: what you're deciding, what success looks like, what's ruled out, your current favourite and what you've already tried, and if you like, one idea in your field you admire and one you find generic. Your answers become a short brief, and every round steers away from what you've tried and the ideas you call generic.
+The brief steers every round, so `/lsd` interviews you first. It asks what you're deciding, what success looks like, what's ruled out or you'd rather avoid, your current favourite and what you've already tried. If you like, it also asks for one idea in your field you admire and one you find generic. Your answers become a short brief, and every round steers away from what you'd rather avoid, what you've tried and the idea you call generic.
 
-## The trip
+## The trip: how it works
 
-1. **Come-up.** The first call writes down the average: the answers a competent team would list first. Every idea after this is judged partly on how far it gets from that list.
+1. **Come-up.** The first call writes down the average, the obvious list: the answers a competent team would list first.
 2. **Peak.** Four rounds, each making 12 new ideas with mutations such as *flip who pays*, *borrow a mechanism from an unrelated field*, *push a number to 100×*, *impose an absurd constraint*, *design it for one odd person* or *start from the worst idea and find the good one inside it*.
 3. **The sober judge.** Every round, a judge scores each idea on how far it sits from the obvious list, whether it meets your goals, and whether it's still good. The best 6 go on to the next round, at most 2 per mechanism, and the bar rises as the rounds go.
 4. **Comedown.** Up to 3 ideas come back down to earth, each with its smallest test.
 
-## Dose
+## Dose: cost and time
 
 About 5–7 minutes and 220,000–320,000 tokens per run (about $2.40–3.20 at API prices, measured on `claude-opus-5-5`; a cheaper model costs less, a pricier one more). On a Claude plan a run counts against your usage limits, and Pro's are the tightest. With an API key or cloud provider it is billed per token. Each run prints its calls, tokens and API-price figure.
 
