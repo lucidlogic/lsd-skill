@@ -29,7 +29,7 @@ That run took 7 minutes and 29 calls on Claude Code, about $3 at API prices.
 
 ## Set and setting: the interview
 
-The brief steers every round, so `/lsd` interviews you first. It asks what you're deciding, what success looks like, what's ruled out or you'd rather avoid, your current favourite and what you've already tried. If you like, it also asks for one idea in your field you admire and one you find generic. Your answers become a short brief, and every round steers away from what you'd rather avoid, what you've tried and the idea you call generic.
+The brief steers every round, so `/lsd` interviews you first. It asks what you're deciding, what success looks like, what's ruled out, what you'd rather avoid, your current favourite and what you've already tried. If you like, it also asks for one idea in your field you admire and one you find generic. Your answers become a short brief, and every round steers away from what you'd rather avoid, what you've tried and the idea you call generic.
 
 ## The trip: how it works
 
